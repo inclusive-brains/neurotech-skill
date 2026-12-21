@@ -105,6 +105,8 @@ with torch.no_grad():
 ```
 Average the tokens per window to get one embedding per trial, then fit a logistic regression on the embeddings inside a cross-validation (a "linear probe").
 
+The same team's training and benchmarking stack (`neuralset`, `neuraltrain`, `neuralbench`, `neuralfetch`) is in `libraries.md`: use it to train or compare deep models at scale.
+
 What to tell the person about either family:
 - **Licence.** Meta's weights are CC BY-NC 4.0: no commercial use. Some braindecode-hosted weights are non-commercial too. Read the model card and say what it says.
 - **Compare with the baseline.** Always run the Riemannian pipeline on the same trials and the same splits. On small single-person datasets, a linear probe on a foundation model often does no better. Report both.

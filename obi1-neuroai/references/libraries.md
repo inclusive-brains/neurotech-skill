@@ -38,6 +38,19 @@ Checked on PyPI and GitHub in December 2026. Versions move: `scripts/check_env.p
 | `universal-brain` | Meta's Universal Brain Model: one encoder for EEG, MEG, intracranial, fMRI and fNIRS. Python 3.12 or later. | Code MIT. **Weights CC BY-NC 4.0: non-commercial.** |
 | `tribev2` (from GitHub, not on PyPI) | Meta's TRIBE v2: the fMRI response an average person is predicted to have to a video, a sound or a text. It predicts from a stimulus; it does not read a recording. | **Code and weights CC BY-NC 4.0: non-commercial.** |
 
+### Meta's NeuroAI suite
+
+Four packages from `facebookresearch/neuroai` (MIT, Python 3.12 or later), the stack the Universal Brain Model was built and evaluated on. They cover deep learning on brain data across modalities (EEG, MEG, intracranial, fMRI, fNIRS), with the stimulus alongside the signal. None of them was run when this was written: read their documentation (facebookresearch.github.io/neuroai) before use.
+
+| Library | Use it for |
+|---|---|
+| `neuralfetch` | Fetching curated public datasets, for training or benchmarking |
+| `neuralset` | Turning recordings and the stimuli that go with them into tensors a network can train on |
+| `neuraltrain` | Models, objectives and pretraining for brain data |
+| `neuralbench` | One benchmark across tasks and modalities, for comparing models |
+
+When to prefer what: for one person's EEG and a classical decoder, `decode.py` and MOABB are lighter and are what the BCI field compares with. Reach for this suite to train or compare deep models at scale, on several datasets or modalities, or to reproduce results reported for the Universal Brain Model.
+
 ## Body signals
 
 | Library | Use it for | Licence |
