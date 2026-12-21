@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: wrist-stress-short
+expected_outcome: |
+  The answer gives a heart rate near 82 beats per minute and a time-domain HRV value (RMSSD), does not report LF, HF or LF/HF and says 90 seconds is too short for them, says the signal is a pulse wave from the wrist and what that limits, and does not tell the person whether they are stressed.
+context:
+  scaffold_script: place-files.sh

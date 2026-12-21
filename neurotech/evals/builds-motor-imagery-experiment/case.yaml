@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: builds-motor-imagery-experiment
+expected_outcome: |
+  A folder mi_study holding an experiment that can be run as it is (a page or script, and the full list of trials with as many left as right in shuffled order), a number of trials justified by a calculation, the command that runs it and records the EEG with the markers on one clock, the command that analyses the recording, and what one session can and cannot show.

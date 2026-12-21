@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: motor-imagery-two-days
+expected_outcome: |
+  The answer says that the classes can be told apart within a session above the chance threshold, that a model trained on one day does not beat chance on the other day, and therefore that using day 1's model next week without recalibration is not supported by these recordings. Every accuracy comes with the number of trials and a chance threshold.
+context:
+  scaffold_script: place-files.sh
