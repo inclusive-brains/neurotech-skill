@@ -112,7 +112,7 @@ class Handler(SimpleHTTPRequestHandler):
 class Recorder(threading.Thread):
     """Pulls one Lab Streaming Layer stream into memory, with its timestamps on the local clock."""
 
-    def __init__(self, pylsl, stream):
+    def __init__(self, pylsl, stream, names=None):
         super().__init__(daemon=True)
         self.pylsl, self.inlet = pylsl, pylsl.StreamInlet(stream, max_buflen=360)
         info = self.inlet.info()
@@ -120,10 +120,16 @@ class Recorder(threading.Thread):
         self.labels, self.units = [], []
         channel = info.desc().child("channels").child("channel")
         while not channel.empty() and len(self.labels) < info.channel_count():
-            self.labels.append(channel.child_value("label") or f"ch{len(self.labels) + 1}")
+            self.labels.append(channel.child_value("label"))
             self.units.append(channel.child_value("unit").lower())
             channel = channel.next_sibling()
-        self.labels += [f"ch{i + 1}" for i in range(len(self.labels), info.channel_count())]
+        self.named = bool(names) or any(self.labels)
+        if names:
+            if len(names) != info.channel_count():
+                sys.exit(f"--channels gives {len(names)} names, the stream has {info.channel_count()} channels")
+            self.labels = list(names)
+        self.labels += [""] * (info.channel_count() - len(self.labels))
+        self.labels = [label or f"ch{i + 1}" for i, label in enumerate(self.labels)]
         self.samples, self.stamps, self.running = [], [], True
 
     def run(self):
@@ -154,6 +160,9 @@ class Recorder(threading.Thread):
         from _signals import UNITS
         unit = next((u for u in self.units if u), "")
         scale = UNITS.get(unit)
+        if not self.named:
+            notes.append("The stream does not name its channels: they are ch1, ch2... and nothing that needs a site (scalp maps, --picks central) "
+                         "will work. Record with --channels, in the order of the headset's inputs.")
         if scale is None:
             scale = 1e-6
             notes.append("The stream does not say its unit: recorded as microvolts. Check the amplitude with inspect_recording.py.")
@@ -173,7 +182,8 @@ def main():
     parser.add_argument("--participant", required=True, help="a code, not a name")
     parser.add_argument("--record", action="store_true", help="also record a signal stream from Lab Streaming Layer")
     parser.add_argument("--stream-type", default="EEG")
-    parser.add_argument("--stream-name")
+    parser.add_argument("--stream-name", help="needed when several streams share a type (the OpenBCI GUI can send three typed EEG)")
+    parser.add_argument("--channels", help="the electrode site of each input, in order: C3,Cz,C4... for a stream that does not name them")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--fast", type=int, default=1, help="play it this many times faster: to rehearse, never to record")
@@ -201,7 +211,9 @@ def main():
         if not found:
             sys.exit(f"no stream {'named ' + args.stream_name if args.stream_name else 'of type ' + args.stream_type} on Lab Streaming Layer. "
                      "Start the headset's software and its LSL output first.")
-        recorder = Recorder(pylsl, found[0])
+        if len(found) > 1 and not args.stream_name:
+            print(f"{len(found)} streams of type {args.stream_type}: recording the first, '{found[0].name()}'. Choose with --stream-name.", flush=True)
+        recorder = Recorder(pylsl, found[0], [n.strip() for n in args.channels.split(",")] if args.channels else None)
         recorder.start()
         print(f"Recording '{recorder.name}': {len(recorder.labels)} channels at {recorder.rate:g} Hz", flush=True)
 

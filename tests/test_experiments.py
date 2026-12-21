@@ -60,9 +60,17 @@ class TestDesigns:
             sides = [s["marker"] for s in cues if s["run"] == run]
             assert sides.count("left") == sides.count("right") == 5
         assert [s["marker"] for s in cues] != ["left", "right"] * 20      # shuffled, not alternating
+        import itertools
+        for run in range(1, 5):                                            # never the same side more than three times in a row
+            assert max(len(list(g)) for _, g in itertools.groupby(s["marker"] for s in cues if s["run"] == run)) <= 3
         assert all("margin:auto" not in s["html"] and "text-align:left" not in s["html"] for s in cues)   # one arrow, where the cross was
         assert len({s["ms"] for s in design["steps"] if s["kind"] == "rest"}) > 5
         assert "--tmin 0.5" in summary["analysis"] and any("20 trials per class" in note for note in summary["notes"])
+
+    def test_movement_control_says_so(self, tmp_path):
+        summary, design, _ = make(tmp_path, "motor-imagery", "--movement")
+        assert "really open and close" in design["steps"][0]["html"] and any("a control" in note for note in summary["notes"])
+        assert "really" not in make(tmp_path / "i", "motor-imagery")[1]["steps"][0]["html"]
 
     def test_nback_targets_repeat_the_letter_n_back(self, tmp_path):
         _, design, _ = make(tmp_path, "nback", "--levels", "1,2", "--blocks-per-level", 1, "--trials-per-block", 60)
@@ -270,3 +278,52 @@ class TestXDF:
             assert 5 < raw.get_data().std() * 1e6 < 20
         finally:
             sys.path.remove(str(SCRIPTS))
+
+
+class TestUnnamedStream:
+    """Many headsets' software sends channels without names (the OpenBCI GUI does): the person gives them."""
+
+    def record(self, tmp_path, pylsl, *args):
+        outlet = pylsl.StreamOutlet(pylsl.StreamInfo("Bare", "EEG", 3, 100, "float32", "neurotech-test-bare"), chunk_size=5)
+        state = {"run": True}
+
+        def headset():
+            rng, start, sent = np.random.default_rng(0), pylsl.local_clock(), 0
+            while state["run"]:
+                due = int((pylsl.local_clock() - start) * 100) - sent
+                if due > 0:
+                    outlet.push_chunk(rng.normal(0, 10, (due, 3)).astype("float32").tolist())
+                    sent += due
+                time.sleep(0.02)
+
+        threading.Thread(target=headset, daemon=True).start()
+        _, _, out = make(tmp_path, "resting")
+        port = free_port()
+        try:
+            process = start(out, port, "--record", "--stream-name", "Bare", *args)
+        except AssertionError as error:
+            state["run"] = False
+            pytest.skip(f"no Lab Streaming Layer on this machine: {str(error)[-200:]}")
+        time.sleep(1.0)
+        post(port, "/marker", {"label": "eyes_open", "t_page_ms": 0.0, "step": 0})
+        time.sleep(0.5)
+        post(port, "/data", {"outcome": "finished", "behaviour_csv": "", "all_json": "[]", "markers": []})
+        output, _ = process.communicate(timeout=30)
+        state["run"] = False
+        return json.loads(output[output.index("{\n"):])
+
+    def test_names_given_on_the_command_line(self, tmp_path):
+        pylsl = pytest.importorskip("pylsl")
+        mne = pytest.importorskip("mne")
+        summary = self.record(tmp_path, pylsl, "--channels", "C3, Cz ,C4")
+        raw = mne.io.read_raw(summary["recording"], verbose="error")
+        assert raw.ch_names == ["C3", "Cz", "C4"] and raw.get_montage() is not None
+        notes = " ".join(summary["notes"])
+        assert "does not name its channels" not in notes and "does not say its unit" in notes
+
+    def test_without_names_the_person_is_told(self, tmp_path):
+        pylsl = pytest.importorskip("pylsl")
+        mne = pytest.importorskip("mne")
+        summary = self.record(tmp_path, pylsl)
+        assert mne.io.read_raw(summary["recording"], verbose="error").ch_names == ["ch1", "ch2", "ch3"]
+        assert any("does not name its channels" in note and "--channels" in note for note in summary["notes"])

@@ -8,6 +8,7 @@ The skill can take someone from a question to a recording that the other routes 
 - The paradigms
 - What gets recorded, and how well timed
 - Getting the headset's signal
+- Controls worth their few minutes
 - When to use PsychoPy
 - A paradigm that is not in the list
 - What goes wrong
@@ -67,7 +68,7 @@ This is good enough to see a P300, to decode motor imagery, to compare blocks. I
 
 Markers and signal must share a clock. Lab Streaming Layer gives them one.
 
-- **With `--record`**: the script records the first EEG stream on the network (`--stream-name` to choose) with the markers, into one file the other scripts read. Enough for one headset. It reads the channel names and the unit from the stream; when the stream gives no unit it assumes microvolts and says so.
+- **With `--record`**: the script records the first EEG stream on the network with the markers, into one file the other scripts read. Enough for one headset. It reads the channel names and the unit from the stream. Many streams give neither: pass `--channels C3,Cz,C4,...` (the site of each input, in order), or nothing that needs a site will work; without a unit it assumes microvolts and says so. When several streams share a type (the OpenBCI GUI can send three typed EEG), choose with `--stream-name`.
 - **With LabRecorder** (several devices: EEG and a heart strap, two headsets): start it, tick the device's streams and `neurotech-markers`, record. The `.xdf` it writes is read directly by `inspect_recording.py`, `eeg_report.py` and `decode.py`.
 - **How a headset gets onto Lab Streaming Layer** depends on the device: its own software often has an option (the OpenBCI GUI, EmotivPRO), or a few lines of Python read the board with BrainFlow and push its samples with pylsl. Look it up for the device at hand; do not guess.
 - **A headset whose software only saves a file**: the markers in `events.csv` carry this computer's clock, the file carries the device's. They can only be aligned by a shared event (a marker channel, a tap on an electrode at the start), and to no better than the tap. Say so before the person records an hour that way.
@@ -81,6 +82,12 @@ Markers from PsychoPy go to the same place: a `pylsl.StreamOutlet` of type `Mark
 ## A paradigm that is not in the list
 
 `design.json` is a list of screens: what is shown (`html`), for how long (`ms`), the marker sent when it appears, the keys that answer it, and for scored trials the correct key. The page plays any such list. For a new paradigm, write the list (a short Python script that draws the trials from a seed is the right tool), copy `assets/experiment/index.html` and `runner.js` next to it, and run it the same way. Keep the rules: every trial decided in advance, a marker for every event to be analysed, nothing random in the page.
+
+## Controls worth their few minutes
+
+- **The window before the cue** (`decode.py ... --tmin -1.5 --tmax -0.1`): nothing can tell the classes apart yet. A score above the threshold there means the order of trials or a drift is being decoded.
+- **Real movement** (`new_experiment.py motor-imagery --movement`): if moving the hands cannot be decoded with this headset, a negative result for imagery says more about the setup than about imagery.
+- **A band where the effect should not be** (`--band 35,45` for motor imagery): a score as high as the main one points to muscle.
 
 ## What goes wrong
 

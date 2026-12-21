@@ -15,6 +15,7 @@ design can and cannot show.
 """
 
 import argparse
+import itertools
 import json
 import random
 import shutil
@@ -111,15 +112,21 @@ def motor_imagery(args, rng):
     if per_run % 2 or per_run * args.runs != 2 * args.trials_per_class:
         sys.exit("--trials-per-class times two must divide evenly into --runs, with as many left as right in each run")
     arrow = {"left": f'<div style="{BIG}">&larr;</div>', "right": f'<div style="{BIG}">&rarr;</div>'}
+    doing = ("really open and close that hand, gently" if args.movement
+             else "imagine opening and closing that hand, without moving it")
     steps = [message("<p>An arrow will point <b>left</b> or <b>right</b>.</p>"
-                     "<p>From the arrow until the cross disappears, imagine opening and closing that hand, without moving it.</p>"
+                     f"<p>From the arrow until the cross disappears, {doing}.</p>"
                      "<p>Keep your eyes on the centre: do not look towards the side of the arrow. Stay still, jaw relaxed.</p>", "Start")]
     counts = {"left": 0, "right": 0}
     for run in range(args.runs):
         if run:
             steps.append(message(f"<p>Break. Run {run} of {args.runs} done.</p><p>Move, blink, then continue when ready.</p>"))
         sides = ["left", "right"] * (per_run // 2)
-        rng.shuffle(sides)
+        while True:   # shuffled, but never the same side more than --max-repeat times in a row: long runs can be anticipated
+            rng.shuffle(sides)
+            longest = max(len(list(group)) for _, group in itertools.groupby(sides))
+            if longest <= args.max_repeat:
+                break
         for side in sides:
             counts[side] += 1
             steps.append(step("ready", CROSS, args.ready_ms, None))
@@ -127,6 +134,9 @@ def motor_imagery(args, rng):
             steps.append(step("imagine", CROSS, args.imagine_ms, None))
             steps.append(step("rest", "", rng.randint(args.rest_min_ms, args.rest_max_ms), "rest"))
     notes = ["The arrow is at the centre and the window to analyse starts 0.5 s after it, so that what is decoded is not the eyes moving to a cue."]
+    if args.movement:
+        notes.append("Real movement: a control, not the experiment. If moving the hands cannot be decoded with this headset, "
+                     "a negative result for imagery says more about the setup than about imagery.")
     if args.trials_per_class < 40:
         notes.append(f"{args.trials_per_class} trials per class: with so few, only a strong effect clears the chance threshold (plan_trials.py).")
     notes.append("One session says whether the classes differ that day. Record a second one on another day to know whether a model carries over.")
@@ -212,6 +222,8 @@ def main():
     group = parser.add_argument_group("motor-imagery")
     group.add_argument("--trials-per-class", type=int, default=40)
     group.add_argument("--runs", type=int, default=4)
+    group.add_argument("--max-repeat", type=int, default=3, help="longest run of the same side")
+    group.add_argument("--movement", action="store_true", help="a control: the hand really moves")
     group.add_argument("--ready-ms", type=int, default=2000)
     group.add_argument("--cue-ms", type=int, default=1250)
     group.add_argument("--imagine-ms", type=int, default=2750)
