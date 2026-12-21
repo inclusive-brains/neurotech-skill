@@ -35,11 +35,11 @@ The scripts need Python 3.10 or later. The agent installs what a task needs and 
 
 ## How far to trust it
 
-- The scripts are tested (`pytest tests`, 32 tests) on recordings made for the tests, on public EEG recordings, and on simulated heart signals.
+- The scripts are tested (`pytest tests`, 35 tests) on recordings made for the tests, on public EEG recordings, and on simulated heart signals.
 - The recipes for EEG cleaning, spectra, connectivity, statistics, deep networks and body signals were each run once against the library versions listed in `references/libraries.md`. Those for sleep, fNIRS, eye tracking, intracranial recordings, fMRI, TRIBE v2 and most pretrained models are taken from each library's documentation and were not run.
 - The experiment page was run in Chrome. Its timing is good to a screen frame: enough to see a P300 or decode motor imagery, not to report a latency in milliseconds. Full screen and the tone that ends eyes-closed blocks were not checked under automation.
 - No headset was used: recording was tested against a simulated stream on Lab Streaming Layer.
-- In trials on four tasks, an agent with the skill and one without reached the same scientific conclusions most of the time. What the skill changed was the rigour of the report (libraries and versions named, measures the data cannot support left out) and the time taken where a script exists.
+- In trials on three analysis tasks, an agent with the skill and one without reached the same scientific conclusions. What the skill changed was the rigour of the report (libraries and versions named, measures the data cannot support left out) and the time taken where a script exists. Asked to build a motor imagery study, the agent with the skill assembled it from these scripts and two small files of its own; the one without wrote a program of some 1,600 lines.
 
 ## Develop
 
