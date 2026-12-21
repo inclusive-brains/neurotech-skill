@@ -187,6 +187,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("file")
     parser.add_argument("--stream", help="XDF: the stream to describe")
+    parser.add_argument("--out", help="folder for inspect.json; the dashboard in the folder above is rebuilt")
     args = parser.parse_args()
     path = Path(args.file).expanduser()
     if not path.exists():
@@ -204,7 +205,8 @@ def main():
     except ImportError as error:
         sys.exit(f"missing library: {error.name}. Run check_env.py for the install line.")
     out = {"file": str(path), "size_mb": round(path.stat().st_size / 1e6, 2), **out}
-    print(json.dumps(advise(out, kinds), indent=2, default=str))
+    from _signals import save
+    save(advise(out, kinds), "inspect", args.out, "inspect.json")
 
 
 if __name__ == "__main__":

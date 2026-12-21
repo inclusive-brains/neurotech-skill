@@ -9,10 +9,9 @@ heart rate from 10 s, RMSSD and SDNN from 60 s, frequency-domain HRV from 5 minu
 """
 
 import argparse
-import json
 from pathlib import Path
 
-from _signals import load_channel, need
+from _signals import load_channel, need, save
 
 MINIMUM = {"rate": 10.0, "time_domain": 60.0, "frequency_domain": 300.0}  # seconds of signal
 
@@ -22,7 +21,7 @@ def analyse(values, rate, kind):
     nk = need("neurokit2")
 
     duration = len(values) / rate
-    out = {"kind": kind, "rate_hz": rate, "duration_s": round(duration, 1), "notes": []}
+    out = {"signal": kind, "rate_hz": rate, "duration_s": round(duration, 1), "notes": []}
     if duration < MINIMUM["rate"]:
         out["notes"].append(f"{duration:.0f} s is too short to count beats.")
         return out, None, None
@@ -45,6 +44,8 @@ def analyse(values, rate, kind):
     plausible = (rr > 300) & (rr < 2000)
     corrected = len(set(np.asarray(raw_peaks, dtype=int).tolist()) ^ set(peaks.tolist()))
     out["beats"] = int(len(peaks))
+    keep = np.flatnonzero(plausible)[::max(1, int(np.ceil(plausible.sum() / 600)))]      # 600 points at most: enough to draw
+    out["intervals"] = {"t_s": [round(float(peaks[i + 1] / rate), 2) for i in keep], "ms": [round(float(rr[i]), 1) for i in keep]}
     out["heart_rate_bpm"] = {"mean": round(float(60000.0 / rr[plausible].mean()), 1) if plausible.any() else None,
                              "lowest": round(float(60000.0 / rr[plausible].max()), 1) if plausible.any() else None,
                              "highest": round(float(60000.0 / rr[plausible].min()), 1) if plausible.any() else None}
@@ -111,8 +112,7 @@ def main():
         if clean is not None and peaks is not None and len(peaks):
             figure(clean, peaks, rate, args.kind, folder / "heart.png")
             out["figure"] = str(folder / "heart.png")
-        (folder / "heart.json").write_text(json.dumps(out, indent=2))
-    print(json.dumps(out, indent=2))
+    save(out, "heart", args.out, "heart.json")
 
 
 if __name__ == "__main__":

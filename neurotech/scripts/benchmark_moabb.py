@@ -13,7 +13,7 @@ import argparse
 import json
 from pathlib import Path
 
-from _signals import chance_threshold, need
+from _signals import chance_threshold, need, save
 
 PARADIGMS = {"left-right": "LeftRightImagery", "motor-imagery": "MotorImagery", "p300": "P300", "ssvep": "SSVEP"}
 EVALUATIONS = {"within-session": "WithinSessionEvaluation", "cross-session": "CrossSessionEvaluation",
@@ -79,8 +79,12 @@ def main():
     dataset.subject_list = subjects
     paradigm = getattr(moabb.paradigms, PARADIGMS[args.paradigm])()
     evaluation = getattr(moabb.evaluations, EVALUATIONS[args.evaluation])(
-        paradigm=paradigm, datasets=[dataset], overwrite=True, hdf5_path=args.out, suffix="neurotech-skill")
-    results = evaluation.process(pipelines(args.pipelines.split(","), args.paradigm))
+        paradigm=paradigm, datasets=[dataset], overwrite=True, hdf5_path=args.out, suffix="neurotech-skill",
+        random_state=0)   # the same splits every time: a benchmark that changes when it is run again compares nothing
+    import contextlib
+    import sys
+    with contextlib.redirect_stdout(sys.stderr):   # MOABB and its downloader print as they go: only the result goes to stdout
+        results = evaluation.process(pipelines(args.pipelines.split(","), args.paradigm))
     metric = "accuracy" if results["score"].notna().all() and paradigm.scoring == "accuracy" else paradigm.scoring
     table = results.groupby("pipeline")["score"].agg(["mean", "std", "count"])
     per_subject = results.groupby(["pipeline", "subject"])["score"].mean().unstack(0)
@@ -102,9 +106,8 @@ def main():
         out["notes"].append("Within-session scores are the most favourable ones: cross-session is what a user meets on another day.")
     if args.out:
         Path(args.out).mkdir(parents=True, exist_ok=True)
-        (Path(args.out) / "benchmark.json").write_text(json.dumps(out, indent=2))
         results.to_csv(Path(args.out) / "benchmark_results.csv", index=False)
-    print(json.dumps(out, indent=2))
+    save(out, "benchmark", args.out, "benchmark.json")
 
 
 if __name__ == "__main__":

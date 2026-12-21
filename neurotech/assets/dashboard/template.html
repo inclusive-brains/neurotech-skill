@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+  --border: rgba(11,11,11,0.10); --series-1: #257de0; --series-2: #f47230; --wash: rgba(37,125,224,0.10);
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d; --brand: #050508;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+    --border: rgba(255,255,255,0.10); --series-1: #338ced; --series-2: #e76624; --wash: rgba(51,140,237,0.14);
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+  --border: rgba(255,255,255,0.10); --series-1: #338ced; --series-2: #e76624; --wash: rgba(51,140,237,0.14);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100vh; }
+header { background: var(--brand); color: #fafafa; padding: 14px 28px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+header img { height: 44px; display: block; }
+header .where { border-left: 1px solid rgba(255,255,255,0.22); padding-left: 18px; }
+header .where b { display: block; font-size: 17px; font-weight: 600; }
+header .where span { color: #a0a0ab; font-size: 13px; }
+header button { margin-left: auto; background: none; color: #fafafa; border: 1px solid rgba(255,255,255,0.22); border-radius: 6px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+main { max-width: 1180px; margin: 0 auto; padding: 22px 28px 40px; }
+.lead { color: var(--ink-2); margin: 0 0 18px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; margin-bottom: 18px; }
+.card > h2 { font-size: 17px; margin: 0; font-weight: 600; }
+.card > .meta { color: var(--ink-2); font-size: 13px; margin: 2px 0 14px; overflow-wrap: anywhere; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.tile { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.tile .label { color: var(--ink-2); font-size: 12.5px; }
+.tile .value { font-size: 24px; font-weight: 600; line-height: 1.25; }
+.tile .sub { color: var(--ink-2); font-size: 12.5px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+figure { margin: 0; min-width: 0; max-width: 680px; }
+figcaption { font-weight: 600; font-size: 14px; }
+figure .sub { color: var(--ink-2); font-size: 12.5px; margin-bottom: 6px; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { fill: var(--ink-2); font-size: 12px; }
+svg text.value { fill: var(--ink); font-size: 12.5px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.status { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
+.status .icon { flex: none; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; margin-top: 2px; }
+.status.good .icon { background: var(--good); } .status.warning .icon { background: var(--warning); color: #0b0b0b; }
+.status.serious .icon { background: var(--serious); color: #0b0b0b; } .status.info .icon { background: var(--axis); color: var(--ink); }
+.notes { margin: 14px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--page); }
+.notes h3 { font-size: 13px; margin: 0 0 4px; color: var(--ink-2); font-weight: 600; }
+details { margin-top: 8px; font-size: 13px; }
+details summary { color: var(--ink-2); cursor: pointer; }
+table { border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 3px 14px 3px 0; border-bottom: 1px solid var(--grid); }
+th { color: var(--ink-2); font-weight: 500; }
+code { font-size: 12.5px; background: var(--page); padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+#tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--surface); padding: 6px 9px; border-radius: 6px; font-size: 12.5px; opacity: 0; transition: opacity .08s; z-index: 5; max-width: 260px; }
+#tip b { display: block; font-size: 14px; }
+footer { color: var(--ink-2); font-size: 12.5px; max-width: 1180px; margin: 0 auto; padding: 0 28px 30px; }
+.hit:hover + .mark, .mark.lift { filter: brightness(1.12); }
+@media print { header button, details summary { display: none; } .card { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<header>
+  <img src="__LOGO__" alt="Inclusive Brains">
+  <div class="where"><b>Lab</b><span id="subtitle"></span></div>
+  <button id="theme" type="button">Light / dark</button>
+</header>
+<main id="main"></main>
+<footer id="footer"></footer>
+<div id="tip" role="status"></div>
+</div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+
+function el(tag, attrs, text) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, v);
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+function svg(tag, attrs, text) {
+  const node = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = String(text);
+  return node;
+}
+function fmt(value, digits) {
+  if (value === null || value === undefined || Number.isNaN(value)) return "n/a";
+  if (typeof value !== "number") return String(value);
+  const d = digits === undefined ? (Math.abs(value) >= 100 ? 0 : Math.abs(value) >= 10 ? 1 : 2) : digits;
+  value = Number(value.toFixed(d)) || 0;       // no "-0" on an axis
+  return value.toLocaleString("en", { maximumFractionDigits: d, minimumFractionDigits: 0 });
+}
+// Round numbers for an axis: about `count` ticks between low and high
+function nice(low, high, count) {
+  const span = (high - low) || 1, raw = span / count, power = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw);
+  const ticks = [];
+  for (let v = Math.ceil(low / step) * step; v <= high + step * 1e-9; v += step) ticks.push(Math.round(v / step) * step);
+  return ticks;
+}
+const pct = (v) => (v === null || v === undefined) ? "n/a" : (100 * v).toFixed(1).replace(/\.0$/, "") + "%";
+
+function showTip(event, value, label) {
+  tip.replaceChildren(el("b", {}, value), document.createTextNode(label));
+  tip.style.opacity = 1;
+  const x = Math.min(event.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + "px";
+  tip.style.top = (event.clientY + 14) + "px";
+}
+const hideTip = () => { tip.style.opacity = 0; };
+
+function tiles(items) {
+  const row = el("div", { class: "tiles" });
+  for (const [label, value, sub] of items) {
+    const tile = el("div", { class: "tile" });
+    tile.append(el("div", { class: "label" }, label), el("div", { class: "value" }, value));
+    if (sub) tile.append(el("div", { class: "sub" }, sub));
+    row.append(tile);
+  }
+  return row;
+}
+function status(kind, text) {
+  const row = el("div", { class: "status " + kind });
+  row.append(el("span", { class: "icon", "aria-hidden": "true" }, { good: "\u2713", warning: "!", serious: "!", info: "i" }[kind]),
+             el("span", {}, text));
+  return row;
+}
+function notes(title, list) {
+  if (!list || !list.length) return document.createDocumentFragment();
+  const box = el("div", { class: "notes" });
+  box.append(el("h3", {}, title));
+  for (const note of list) box.append(status("info", note));
+  return box;
+}
+function tableView(headers, rows) {
+  const details = el("details");
+  details.append(el("summary", {}, "Table"));
+  const table = el("table"), head = el("tr");
+  for (const h of headers) head.append(el("th", {}, h));
+  table.append(head);
+  for (const row of rows) {
+    const tr = el("tr");
+    for (const cell of row) tr.append(el("td", {}, cell));
+    table.append(tr);
+  }
+  details.append(table);
+  return details;
+}
+function figure(title, sub, body, table) {
+  const fig = el("figure");
+  fig.append(el("figcaption", {}, title));
+  if (sub) fig.append(el("div", { class: "sub" }, sub));
+  fig.append(body);
+  if (table) fig.append(table);
+  return fig;
+}
+
+// Horizontal bars on one baseline, one hue; an optional dashed reference line with its name and number
+function bars(rows, opt) {
+  const holder = el("div");
+  const draw = () => {
+    const width = Math.max(300, holder.clientWidth || 520), left = opt.left || 120, right = 64, rowH = 34, top = opt.ref ? 22 : 6;
+    const height = top + rows.length * rowH + 22, plot = width - left - right;
+    const top0 = Math.max(...rows.map((r) => r.value), opt.ref ? opt.ref.value : 0) || 1;
+    const auto = opt.max ? null : nice(0, top0, 4);
+    const max = opt.max || Math.max(auto[auto.length - 1], top0);
+    const x = (v) => left + plot * Math.max(0, Math.min(v, max)) / max;
+    const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, height: height, role: "img", "aria-label": opt.label });
+    for (const tick of opt.ticks || auto || nice(0, max, 4)) {
+      root.append(svg("line", { x1: x(tick), x2: x(tick), y1: top, y2: height - 20, stroke: "var(--grid)", "stroke-width": 1 }));
+      root.append(svg("text", { x: x(tick), y: height - 6, "text-anchor": "middle" }, opt.format(tick)));
+    }
+    rows.forEach((row, i) => {
+      const y = top + i * rowH + 7, w = Math.max(x(row.value) - left, 1), h = 20, r = Math.min(4, w);
+      root.append(svg("text", { x: left - 10, y: y + 14, "text-anchor": "end" }, row.name));
+      const mark = svg("path", { class: "mark", fill: opt.color || "var(--series-1)",
+        d: `M${left},${y} h${w - r} a${r},${r} 0 0 1 ${r},${r} v${h - 2 * r} a${r},${r} 0 0 1 ${-r},${r} h${-(w - r)} z` });
+      const hit = svg("rect", { x: left, y: y - 6, width: plot + right, height: h + 12, fill: "transparent", tabindex: 0 });
+      const show = (event) => { mark.classList.add("lift"); showTip(event.clientX ? event : { clientX: left + 40, clientY: holder.getBoundingClientRect().top + y }, opt.format(row.value), row.name + (row.detail ? " \u00b7 " + row.detail : "")); };
+      hit.addEventListener("pointermove", show); hit.addEventListener("focus", show);
+      for (const off of ["pointerleave", "blur"]) hit.addEventListener(off, () => { mark.classList.remove("lift"); hideTip(); });
+      root.append(mark, svg("text", { class: "value", x: left + w + 6, y: y + 14 }, opt.format(row.value)), hit);
+    });
+    root.append(svg("line", { x1: left, x2: left, y1: top, y2: height - 20, stroke: "var(--axis)", "stroke-width": 1 }));
+    if (opt.ref) {
+      const rx = x(opt.ref.value);
+      root.append(svg("line", { x1: rx, x2: rx, y1: 14, y2: height - 20, stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }));
+      root.append(svg("text", { x: rx, y: 10, "text-anchor": rx > width - 150 ? "end" : "start" }, `${opt.ref.label} ${opt.format(opt.ref.value)}`));
+    }
+    holder.replaceChildren(root);
+  };
+  draw();
+  new ResizeObserver(draw).observe(holder);
+  return holder;
+}
+
+// One line with a light wash under it; a crosshair snaps to the nearest point
+function line(xs, ys, opt) {
+  const holder = el("div");
+  const draw = () => {
+    const width = Math.max(300, holder.clientWidth || 520), height = 220, left = 46, right = 14, top = 10, bottom = 34;
+    const x0 = xs[0], x1 = xs[xs.length - 1];
+    let y0 = Math.min(...ys), y1 = Math.max(...ys);
+    if (opt.zero) y0 = Math.min(0, y0);
+    const pad = (y1 - y0) * 0.08 || 1; y1 += pad; if (!opt.zero) y0 -= pad;
+    const px = (v) => left + (width - left - right) * (v - x0) / ((x1 - x0) || 1);
+    const py = (v) => top + (height - top - bottom) * (1 - (v - y0) / (y1 - y0));
+    const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, height: height, role: "img", "aria-label": opt.label, tabindex: 0 });
+    for (const v of nice(y0, y1, 4)) {
+      root.append(svg("line", { x1: left, x2: width - right, y1: py(v), y2: py(v), stroke: "var(--grid)", "stroke-width": 1 }));
+      root.append(svg("text", { x: left - 8, y: py(v) + 4, "text-anchor": "end" }, fmt(v, 0)));
+    }
+    for (const v of opt.xticks || nice(x0, x1, 6)) root.append(svg("text", { x: px(v), y: height - 16, "text-anchor": "middle" }, fmt(v, 0)));
+    root.append(svg("text", { x: width - right, y: height - 2, "text-anchor": "end" }, opt.xlabel));
+    const path = xs.map((v, i) => `${i ? "L" : "M"}${px(v).toFixed(1)},${py(ys[i]).toFixed(1)}`).join("");
+    root.append(svg("path", { d: `${path}L${px(x1)},${py(y0)}L${px(x0)},${py(y0)}Z`, fill: "var(--wash)" }));
+    root.append(svg("path", { d: path, fill: "none", stroke: "var(--series-1)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    root.append(svg("line", { x1: left, x2: width - right, y1: py(y0), y2: py(y0), stroke: "var(--axis)", "stroke-width": 1 }));
+    const cross = svg("line", { y1: top, y2: height - bottom, stroke: "var(--ink-2)", "stroke-width": 1, visibility: "hidden" });
+    const dot = svg("circle", { r: 4.5, fill: "var(--series-1)", stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" });
+    root.append(cross, dot);
+    const at = (i, event) => {
+      cross.setAttribute("x1", px(xs[i])); cross.setAttribute("x2", px(xs[i])); cross.setAttribute("visibility", "visible");
+      dot.setAttribute("cx", px(xs[i])); dot.setAttribute("cy", py(ys[i])); dot.setAttribute("visibility", "visible");
+      showTip(event, `${fmt(ys[i], opt.digits)} ${opt.unit}`, `${fmt(xs[i], 1)} ${opt.xunit}`);
+    };
+    let focus = Math.floor(xs.length / 2);
+    root.addEventListener("pointermove", (event) => {
+      const box = root.getBoundingClientRect(), target = x0 + (x1 - x0) * ((event.clientX - box.left) / box.width * width - left) / (width - left - right);
+      let best = 0; for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i] - target) < Math.abs(xs[best] - target)) best = i;
+      focus = best; at(best, event);
+    });
+    root.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      focus = Math.max(0, Math.min(xs.length - 1, focus + (event.key === "ArrowRight" ? 1 : -1)));
+      const box = root.getBoundingClientRect(); at(focus, { clientX: box.left + px(xs[focus]) / width * box.width, clientY: box.top + 30 });
+      event.preventDefault();
+    });
+    for (const off of ["pointerleave", "blur"]) root.addEventListener(off, () => { cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); hideTip(); });
+    holder.replaceChildren(root);
+  };
+  draw();
+  new ResizeObserver(draw).observe(holder);
+  return holder;
+}
+
+const KIND = {
+  inspect(d, card) {
+    const kinds = Object.entries(d.channels_by_kind || {}).map(([k, v]) => `${v.count} ${k}`).join(", ");
+    const events = Object.entries(d.events || {});
+    card.append(tiles([
+      ["Duration", d.duration_s ? fmt(d.duration_s, 0) + " s" : "n/a", d.duration_s ? fmt(d.duration_s / 60, 1) + " min" : ""],
+      ["Sampling rate", d.rate_hz ? fmt(d.rate_hz, 0) + " Hz" : "not in the file"],
+      ["Signals", kinds || "n/a"],
+      ["Event types", String(events.length), events.slice(0, 3).map(([k, v]) => `${k} \u00d7${v}`).join(", ")],
+    ]));
+    for (const warning of d.warnings || []) card.append(status("warning", warning));
+    if (!(d.warnings || []).length) card.append(status("good", "Nothing in this file stands in the way of an analysis."));
+    if (events.length) card.append(tableView(["Event", "Count"], events.map(([k, v]) => [k, v])));
+    card.append(notes("What this file allows", d.possible));
+  },
+  eeg(d, card) {
+    const mains = d.mains ? d.mains.present : "n/a";
+    card.append(tiles([
+      ["Channels", String(d.channels), fmt(d.rate_hz, 0) + " Hz, " + fmt(d.duration_s, 0) + " s"],
+      ["Typical amplitude", fmt(d.typical_amplitude_uv, 1) + " \u00b5V"],
+      ["Alpha peak", d.alpha_peak_is_a_peak ? fmt(d.alpha_peak_hz, 1) + " Hz" : "none", d.alpha_peak_is_a_peak ? "over the back sites" : "no clear peak"],
+      ["Mains", mains === "not visible" ? "not visible" : mains],
+    ]));
+    const suspect = [...(d.suspect_channels?.flat || []).map((c) => c + " (flat)"), ...(d.suspect_channels?.noisy || []).map((c) => c + " (noisy)")];
+    card.append(suspect.length ? status("warning", "Channels to look at: " + suspect.join(", ")) : status("good", "No channel stands out as flat or noisy."));
+    const charts = el("div", { class: "charts" });
+    if (d.spectrum) charts.append(figure("Spectrum", "Median over channels, signal as recorded", line(d.spectrum.freqs_hz, d.spectrum.db, {
+      label: "Power spectrum", xlabel: "Hz", xunit: "Hz", unit: "dB", digits: 1, xticks: [1, 10, 20, 30, 40, 50, 60, 70].filter((v) => v <= d.spectrum.freqs_hz.at(-1)) }),
+      tableView(["Hz", "dB"], d.spectrum.freqs_hz.filter((_, i) => i % 8 === 0).map((f, i) => [fmt(f, 1), fmt(d.spectrum.db[i * 8], 1)]))));
+    const bands = Object.entries(d.relative_band_power || {});
+    if (bands.length) charts.append(figure("Share of power by band", "Of the power between 1 and 45 Hz, median over channels", bars(
+      bands.map(([name, value]) => ({ name, value })), { label: "Relative band power", format: pct, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], left: 60 }),
+      tableView(["Band", "Share"], bands.map(([k, v]) => [k, pct(v)]))));
+    card.append(charts, notes("To keep in mind", d.notes));
+    if (d.report) { const p = el("p"); p.append("Full report: ", el("code", {}, d.report)); card.append(p); }
+  },
+  decoding(d, card) {
+    const scores = Object.entries(d.scores || {}), trials = Object.entries(d.trials || {});
+    const total = trials.reduce((sum, t) => sum + t[1], 0);
+    const best = scores.length ? scores.reduce((a, b) => (b[1].accuracy > a[1].accuracy ? b : a)) : null;
+    card.append(tiles([
+      ["Trials", String(total), trials.map(([k, v]) => `${k} \u00d7${v}`).join(", ")],
+      ["Best accuracy", best ? pct(best[1].accuracy) : "n/a", best ? best[0] + ", \u00b1" + pct(best[1].sd_over_repeats) + " over repeats" : ""],
+      ["Chance threshold", pct(d.chance_threshold_p05), "what guessing stays under 95 times in 100"],
+      ["Window", (d.window_s || []).join(" to ") + " s", (d.band_hz || []).join("-") + " Hz, " + (d.filter || "") + " filter"],
+    ]));
+    const above = scores.some(([, s]) => s.above_chance_threshold);
+    card.append(above ? status("good", "Above the chance threshold: the classes differ in this recording.")
+                      : status("warning", "Not above the chance threshold: no difference found between the classes."));
+    const charts = el("div", { class: "charts" });
+    const fullName = (name, s) => ({ name, value: s.accuracy, detail: s.pipeline });
+    charts.append(figure("Within the recording", "Cross-validated accuracy", bars(scores.map(([n, s]) => fullName(n, s)), {
+      label: "Accuracy by pipeline", format: pct, max: 1, ticks: [0, 0.5, 1], left: 80, ref: { value: d.chance_threshold_p05, label: "chance threshold" } }),
+      tableView(["Pipeline", "Accuracy", "Spread", "Above threshold"], scores.map(([n, s]) => [n, pct(s.accuracy), pct(s.sd_over_repeats), s.above_chance_threshold ? "yes" : "no"]))));
+    const carried = scores.filter(([, s]) => s.trained_on_other_sessions);
+    if (carried.length) {
+      const threshold = d.chance_threshold_p05;
+      const holds = carried.some(([, s]) => s.trained_on_other_sessions.above_chance_threshold);
+      card.append(holds ? status("good", "Trained on other sessions, a model beats chance on a session it has not seen.")
+                        : status("warning", "Trained on other sessions, no model beats chance on a session it has not seen."));
+      charts.append(figure("On a session not seen", "Trained on the other sessions", bars(carried.map(([n, s]) => ({ name: n, value: s.trained_on_other_sessions.accuracy, detail: "per session " + s.trained_on_other_sessions.per_session.map(pct).join(", ") })), {
+        label: "Accuracy on an unseen session", format: pct, max: 1, ticks: [0, 0.5, 1], left: 80, color: "var(--series-2)", ref: { value: threshold, label: "chance threshold" } }),
+        tableView(["Pipeline", "Accuracy", "Per session"], carried.map(([n, s]) => [n, pct(s.trained_on_other_sessions.accuracy), s.trained_on_other_sessions.per_session.map(pct).join(", ")]))));
+    }
+    card.append(charts, notes("What this does not show", d.notes));
+  },
+  heart(d, card) {
+    const hr = d.heart_rate_bpm || {}, hrv = d.hrv_time || {}, q = d.quality || {};
+    card.append(tiles([
+      ["Heart rate", hr.mean ? fmt(hr.mean, 0) + " bpm" : "n/a", hr.mean ? `${fmt(hr.lowest, 0)} to ${fmt(hr.highest, 0)} beat to beat` : ""],
+      ["RMSSD", hrv.RMSSD ? fmt(hrv.RMSSD, 0) + " ms" : "not computed", hrv.RMSSD ? "beat-to-beat variability" : "needs 60 s of clean beats"],
+      ["SDNN", hrv.SDNN ? fmt(hrv.SDNN, 0) + " ms" : "not computed", "compare only recordings of the same length"],
+      ["LF/HF", d.hrv_frequency ? fmt(d.hrv_frequency.LFHF, 2) : "not computed", d.hrv_frequency ? "depends on breathing rate" : "needs 5 minutes"],
+      ["Beats", d.beats ? String(d.beats) : "n/a", `${(d.signal || "").toUpperCase()}, ${fmt(d.duration_s, 0)} s at ${fmt(d.rate_hz, 0)} Hz`],
+    ]));
+    if (q.share_corrected !== undefined) card.append(q.share_corrected > 0.05 || q.intervals_outside_300_2000_ms > 0.05
+      ? status("serious", `${pct(q.share_corrected)} of the beats had to be corrected: treat the variability measures as doubtful.`)
+      : status("good", `Clean signal: ${pct(q.share_corrected)} of the beats were corrected.`));
+    if (d.intervals) card.append(el("div", { class: "charts" }));
+    if (d.intervals) card.lastChild.append(figure("Interval between beats", "Each point is one heartbeat", line(d.intervals.t_s, d.intervals.ms, {
+      label: "Beat-to-beat intervals", xlabel: "seconds", xunit: "s", unit: "ms", digits: 0 }),
+      tableView(["Second", "Interval, ms"], d.intervals.t_s.filter((_, i) => i % Math.ceil(d.intervals.t_s.length / 30) === 0).map((t, i) => [fmt(t, 0), fmt(d.intervals.ms[i * Math.ceil(d.intervals.t_s.length / 30)], 0)]))));
+    card.append(notes("To keep in mind", d.notes));
+  },
+  benchmark(d, card) {
+    const scores = Object.entries(d.scores || {});
+    card.append(tiles([
+      ["Dataset", d.dataset, d.paradigm + ", " + d.evaluation],
+      ["Subjects", String((d.subjects || []).length)],
+      ["Metric", d.metric === "roc_auc" ? "ROC AUC" : d.metric, d.metric === "roc_auc" ? "0.5 is chance" : d.chance ? "chance " + pct(d.chance) : ""],
+    ]));
+    const subjects = Object.entries(d.per_subject || {});
+    card.append(el("div", { class: "charts" }));
+    card.lastChild.append(figure("Mean score by pipeline", "Over subjects and sessions", bars(scores.map(([n, s]) => ({ name: n, value: s.mean, detail: "sd " + fmt(s.sd_across_subjects_and_sessions, 2) })), {
+      label: "Benchmark scores", format: (v) => fmt(v, 2), max: 1, ticks: [0, 0.5, 1], left: 80, ref: { value: d.metric === "roc_auc" ? 0.5 : d.chance || 0.5, label: "chance" } }),
+      tableView(["Subject", ...scores.map(([n]) => n)], subjects.map(([s, row]) => [s, ...scores.map(([n]) => fmt(row[n], 2))]))));
+    card.append(notes("What this does not show", d.notes));
+  },
+  session(d, card) {
+    const t = d.marker_transport || {}, counts = Object.entries(d.marker_counts || {}).filter(([k]) => !["message", "experiment_finished", "experiment_stopped"].includes(k));
+    card.append(tiles([
+      ["Experiment", d.experiment || "n/a", "participant " + (d.participant || "n/a")],
+      ["Outcome", d.outcome || "n/a"],
+      ["Markers", String(d.markers || 0), t.jitter_ms !== undefined ? `transport jitter ${fmt(t.jitter_ms, 2)} ms` : ""],
+      ["Screen", d.refresh_hz ? d.refresh_hz + " Hz" : "not measured"],
+      ["Signal recorded", d.recording ? "yes" : "no", d.lab_streaming_layer ? "markers on Lab Streaming Layer" : "markers in events.csv only"],
+    ]));
+    if (d.behaviour) card.append(status(d.behaviour.accuracy >= 0.8 ? "good" : "warning", `Answers: ${pct(d.behaviour.accuracy)} correct over ${d.behaviour.trials} scored trials` + (d.behaviour.mean_rt_ms ? `, mean reaction time ${fmt(d.behaviour.mean_rt_ms, 0)} ms.` : ".")));
+    if (counts.length) { card.append(el("div", { class: "charts" })); card.lastChild.append(figure("Markers recorded", "One per event of the design", bars(counts.map(([name, value]) => ({ name, value })), {
+      label: "Marker counts", format: (v) => fmt(v, 0), left: 130 }), tableView(["Marker", "Count"], counts))); }
+    card.append(notes("To keep in mind", d.notes));
+  },
+};
+const TITLES = { inspect: "What the file contains", eeg: "EEG: a first look", decoding: "Decoding", heart: "Heart", benchmark: "Benchmark on public data", session: "Experiment session" };
+
+const main = document.getElementById("main");
+document.getElementById("subtitle").textContent = DATA.title;
+if (!DATA.cards.length) main.append(el("p", { class: "lead" }, "No analysis yet in this folder. Each script run with --out adds its result here."));
+else main.append(el("p", { class: "lead" }, `${DATA.cards.length} ${DATA.cards.length === 1 ? "analysis" : "analyses"}, the most recent first. Updated ${DATA.updated}.`));
+for (const item of DATA.cards) {
+  const card = el("section", { class: "card" });
+  card.append(el("h2", {}, TITLES[item.kind] || item.kind));
+  const base = (p) => String(p).split(/[\\/]/).pop();
+  const what = item.data.file ? base(item.data.file) : item.data.files ? item.data.files.map(base).join(", ") : item.data.dataset || item.data.experiment || "";
+  card.append(el("div", { class: "meta" }, [what, item.when, item.source].filter(Boolean).join(" \u00b7 ")));
+  try { KIND[item.kind](item.data, card); } catch (error) { card.append(status("serious", "This result could not be drawn: " + error.message)); }
+  if (item.data.command) { const how = el("details"); how.append(el("summary", {}, "How it was made"), el("code", {}, item.data.command)); card.append(how); }
+  main.append(card);
+}
+document.getElementById("footer").textContent = "Computed on this computer; nothing was sent anywhere. These are measurements, not a medical opinion. " + (DATA.versions || "");
+document.getElementById("theme").addEventListener("click", () => {
+  const root = document.documentElement, dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+});
+</script>
+</body>
+</html>

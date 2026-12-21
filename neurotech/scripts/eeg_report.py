@@ -8,10 +8,9 @@ Nothing is cleaned or corrected: the point is to see the recording as it is.
 """
 
 import argparse
-import json
 from pathlib import Path
 
-from _signals import load_raw, need, tidy_eeg
+from _signals import load_raw, need, save, tidy_eeg
 
 BANDS = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 13), "beta": (13, 30), "gamma": (30, 45)}
 
@@ -54,6 +53,9 @@ def summarise(raw):
     back = np.median(psd[posterior], axis=0)
     out["alpha_peak_hz"] = round(float(freqs[alpha][back[alpha].argmax()]), 1)
     out["alpha_peak_is_a_peak"] = bool(back[alpha].max() > 1.5 * np.median(back[(freqs >= 4) & (freqs <= 20)]))
+    step = max(1, int(round(0.5 / (freqs[1] - freqs[0]))))          # one point every half hertz: enough to draw
+    out["spectrum"] = {"freqs_hz": [round(float(f), 2) for f in freqs[::step]],
+                       "db": [round(float(v), 2) for v in 10 * np.log10(mean[::step] * 1e12)], "unit": "dB re 1 uV^2/Hz"}
     return out, spectrum
 
 
@@ -110,8 +112,7 @@ def main():
                     report.add_evokeds(epochs[label].average(), titles=f"Average: {label} ({len(epochs[label])} trials)")
         report.save(folder / "report.html", overwrite=True, open_browser=False, verbose="error")
         out["report"] = str(folder / "report.html")
-    (folder / "summary.json").write_text(json.dumps(out, indent=2))
-    print(json.dumps(out, indent=2))
+    save(out, "eeg", folder, "summary.json")
 
 
 if __name__ == "__main__":

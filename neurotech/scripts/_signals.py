@@ -4,6 +4,26 @@ import sys
 from pathlib import Path
 
 
+def save(out, kind, folder, filename, root=None):
+    """End of every script: stamp the result, write it when a folder was given, rebuild the dashboard, print it."""
+    import json
+    import shlex
+    from datetime import datetime
+
+    out = {**out, "kind": kind, "made": datetime.now().isoformat(timespec="seconds"),
+           "command": "python " + Path(sys.argv[0]).name + " " + " ".join(shlex.quote(a) for a in sys.argv[1:])}
+    if folder:
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / filename).write_text(json.dumps(out, indent=2, default=str))
+        from dashboard import refresh
+        page = refresh(folder, root)
+        if page:
+            out["dashboard"] = str(page)
+    print(json.dumps(out, indent=2, default=str))
+    return out
+
+
 def need(module, package=None):
     """Import a library or stop with the line that installs it."""
     import importlib

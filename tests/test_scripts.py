@@ -176,3 +176,49 @@ class TestSkillText:
         out = run("check_env.py")
         known = set(out["installed"]) | set(out["missing"])
         assert {"mne", "neurokit2", "pyriemann", "moabb", "braindecode", "universal-brain", "yasa", "autoreject", "pylsl", "pyxdf"} <= known
+
+
+class TestDashboard:
+    """Every analysis written with --out comes back on one page."""
+
+    def test_each_script_rebuilds_the_page_of_its_study(self, tmp_path):
+        pytest.importorskip("pyriemann")
+        study, files = tmp_path / "study", [recording(tmp_path / f"s{k}_raw.fif", seed=k) for k in range(2)]
+        seen = run("inspect_recording.py", files[0], "--out", study / "file")
+        look = run("eeg_report.py", files[0], "--out", study / "eeg", "--no-html")
+        scores = run("decode.py", *files, "--classes", "left,right", "--out", study / "decoding")
+        page = study / "dashboard.html"
+        assert seen["dashboard"] == look["dashboard"] == scores["dashboard"] == str(page.resolve())
+        assert [seen["kind"], look["kind"], scores["kind"]] == ["inspect", "eeg", "decoding"] and "decode.py" in scores["command"]
+        assert len(look["spectrum"]["freqs_hz"]) == len(look["spectrum"]["db"]) > 50
+        text = page.read_text()
+        data = json.loads(text.split('<script id="data" type="application/json">')[1].split("</script>")[0].replace("<\\/", "</"))
+        assert [card["kind"] for card in data["cards"]] == ["decoding", "eeg", "inspect"]           # the latest first
+        assert data["cards"][0]["data"]["scores"]["riemann"]["accuracy"] == scores["scores"]["riemann"]["accuracy"]
+        assert data["cards"][0]["source"] == "decoding/decoding.json"
+        assert 'alt="Inclusive Brains"' in text and "data:image/png;base64," in text
+        # one file, nothing fetched: the only address in it is the name of the SVG format
+        assert set(re.findall(r"https?://[^\s\"'<>)]+", text)) == {"http://www.w3.org/2000/svg"}
+
+    def test_title_is_kept_and_text_from_files_cannot_break_the_page(self, tmp_path):
+        study = tmp_path / "study"
+        (study / "x").mkdir(parents=True)
+        (study / "x" / "inspect.json").write_text(json.dumps({"kind": "inspect", "file": "</script><script>alert(1)</script>.edf", "warnings": []}))
+        (study / "x" / "other.json").write_text(json.dumps({"kind": "something else"}))
+        (study / "x" / "broken.json").write_text("{not json")
+        out = run("dashboard.py", study, "--title", "Pilot <1>")
+        assert out["analyses"] == 1 and out["kinds"] == ["inspect"]
+        text = (study / "dashboard.html").read_text()
+        assert "<title>Pilot &lt;1&gt; · Inclusive Brains Lab</title>" in text and "</script><script>alert(1)" not in text
+        run("dashboard.py", study)                                         # rebuilt without a title, as the scripts do
+        assert '"title": "Pilot <1>"' in (study / "dashboard.html").read_text()
+
+    def test_heart_result_is_a_heart_card(self, tmp_path):
+        pytest.importorskip("neurokit2")
+        import pandas as pd
+        t = np.arange(40 * 250) / 250
+        beats = np.arange(0.5, 40, 0.9)
+        pd.DataFrame({"ECG": sum(np.exp(-0.5 * ((t - b) / 0.012) ** 2) for b in beats)}).to_csv(tmp_path / "e.csv", index=False)
+        out = run("heart.py", tmp_path / "e.csv", "--channel", "ECG", "--kind", "ecg", "--rate", 250, "--out", tmp_path / "study" / "heart")
+        assert out["kind"] == "heart" and out["signal"] == "ecg" and len(out["intervals"]["ms"]) == len(out["intervals"]["t_s"]) > 20
+        assert '"kind": "heart"' in (tmp_path / "study" / "dashboard.html").read_text()

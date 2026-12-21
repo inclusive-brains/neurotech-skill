@@ -264,8 +264,8 @@ def main():
         if (folder / "recording_raw.fif").exists():
             summary["recording"] = str(folder / "recording_raw.fif")
     summary["folder"] = str(folder)
-    (folder / "session.json").write_text(json.dumps(summary, indent=2))
-    print(json.dumps(summary, indent=2))
+    from _signals import save
+    save(summary, "session", folder, "session.json", root=experiment)
 
 
 if __name__ == "__main__":

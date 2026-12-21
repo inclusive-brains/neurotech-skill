@@ -10,10 +10,8 @@ Filtering is causal, as it would be online. Prints JSON.
 """
 
 import argparse
-import json
-from pathlib import Path
 
-from _signals import chance_threshold, load_raw, need, tidy_eeg
+from _signals import chance_threshold, load_raw, need, save, tidy_eeg
 
 REGIONS = {"central": ("FC", "C", "CP"), "posterior": ("P", "PO", "O"), "frontal": ("FP", "AF", "F")}
 
@@ -93,9 +91,11 @@ def main():
     X, y, groups = np.concatenate(X), np.array(y), np.array(groups)
     counts = {label: int((y == label).sum()) for label in sorted(set(y))}
     fewest = min(counts.values())
+    # Kept exact for the comparisons: a score equal to the threshold is not above it, and rounding must not make it so
+    threshold = chance_threshold(len(y), len(counts))
     out = {"files": args.files, "trials": counts, "channels": channels, "window_s": [args.tmin, args.tmax], "band_hz": list(band),
            "filter": "causal", "chance": round(max(counts.values()) / len(y), 3),
-           "chance_threshold_p05": round(chance_threshold(len(y), len(counts)), 3), "scores": {}, "notes": []}
+           "chance_threshold_p05": round(threshold, 3), "scores": {}, "notes": []}
     if fewest < 5:
         raise SystemExit(f"a class has {fewest} trials: nothing can be cross-validated")
     folds = min(5, fewest)
@@ -103,16 +103,17 @@ def main():
         cv = RepeatedStratifiedKFold(n_splits=folds, n_repeats=10, random_state=0)
         scores = cross_val_score(make(), X, y, cv=cv).reshape(10, folds).mean(axis=1)
         entry = {"pipeline": description, "accuracy": round(float(scores.mean()), 3), "sd_over_repeats": round(float(scores.std()), 3),
-                 "above_chance_threshold": bool(scores.mean() > out["chance_threshold_p05"])}
+                 "above_chance_threshold": bool(scores.mean() > threshold + 1e-9)}
         if len(args.files) > 1:
             across = cross_val_score(make(), X, y, groups=groups, cv=LeaveOneGroupOut())
-            smallest = int(min(np.bincount(groups)))
+            # Each trial is tested once, by a model that never saw its session: all of them count against the threshold
+            pooled = float(np.average(across, weights=np.bincount(groups)))
             entry["trained_on_other_sessions"] = {
-                "accuracy": round(float(across.mean()), 3), "per_session": [round(float(s), 3) for s in across],
-                "chance_threshold_p05_per_session": round(chance_threshold(smallest, len(counts)), 3)}
+                "accuracy": round(pooled, 3), "per_session": [round(float(s), 3) for s in across],
+                "above_chance_threshold": bool(pooled > threshold + 1e-9)}
         out["scores"][name] = entry
     carried = [e["trained_on_other_sessions"] for e in out["scores"].values() if "trained_on_other_sessions" in e]
-    if carried and not any(max(c["per_session"]) > c["chance_threshold_p05_per_session"] for c in carried):
+    if carried and not any(c["above_chance_threshold"] for c in carried):
         out["notes"].append("Trained on the other sessions, no pipeline beats chance on a session it has not seen: "
                             "whatever separates the classes within a session does not carry over to another one.")
     if len(args.files) == 1:
@@ -123,10 +124,7 @@ def main():
         out["notes"].append("The window starts under 0.3 s after the event: what is decoded may be the response to the cue (eyes, evoked potential), not the task.")
     if not any(s["above_chance_threshold"] for s in out["scores"].values()):
         out["notes"].append("No pipeline beats the chance threshold: these classes are not distinguishable here.")
-    if args.out:
-        Path(args.out).mkdir(parents=True, exist_ok=True)
-        (Path(args.out) / "decoding.json").write_text(json.dumps(out, indent=2))
-    print(json.dumps(out, indent=2))
+    save(out, "decoding", args.out, "decoding.json")
 
 
 if __name__ == "__main__":

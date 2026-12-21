@@ -1,6 +1,14 @@
 # neurotech
 
-A skill for AI coding agents (Claude Code and others that read `SKILL.md`): it lets an agent analyse recordings of a brain or a body, and build the experiments that produce them, by calling the open libraries of the field. It contains no analysis of its own. It knows which library answers which question, has scripts for the paths people take most, and holds the rules that keep a result honest.
+Design an experiment, record it, analyse the result. One skill for AI coding agents (Claude Code and others that read `SKILL.md`), built on the open libraries of the field.
+
+- **Create experiments**: resting state, oddball (P300), motor imagery, n-back. The number of trials is computed, every trial is fixed in advance, and markers are recorded on the same clock as the EEG (jsPsych, Lab Streaming Layer).
+- **Analyse almost any recording**: EEG, ECG, PPG, skin conductance, from EDF, BDF, BrainVision, EEGLAB, FIF, XDF or a CSV exported by a headband or a watch. Quality, spectra, cleaning, evoked responses, connectivity (MNE-Python, autoreject, ICLabel, specparam, NeuroKit2).
+- **Test decoders**: cross-validated scores with their chance threshold, across sessions, on your data or on public datasets; deep networks and pretrained models (pyRiemann, MOABB, braindecode, Meta's Universal Brain Model).
+- **See it all in one dashboard**, rebuilt after every analysis.
+- **Stay honest**: no diagnosis, no data leaving your machine, no score without its chance level, no measure the recording is too short to support.
+
+The skill contains no analysis of its own. It knows which library answers which question, has scripts for the paths people take most, and holds the rules that keep a result honest.
 
 ## What it does
 
@@ -13,6 +21,16 @@ A skill for AI coding agents (Claude Code and others that read `SKILL.md`): it l
 | A question to test | Plan the number of trials, build a resting, oddball, motor imagery or n-back experiment, run it in a browser and record the markers with the signal on one clock |
 
 It routes to MNE-Python, NeuroKit2, pyRiemann, scikit-learn, MOABB, braindecode, autoreject, mne-icalabel, pyprep, specparam, mne-connectivity, antropy, YASA, jsPsych, Lab Streaming Layer and others. [`neurotech/references/libraries.md`](neurotech/references/libraries.md) lists them with their licences, and marks the ones that are not permissive.
+
+## The dashboard
+
+Every script run with `--out results/<name>` rebuilds `results/dashboard.html`: one self-contained page, in light and dark, with a card per analysis (what the file contains, the EEG at a glance, decoding against its chance threshold, heart, benchmarks, experiment sessions), its warnings, a table behind every chart and the command that made it. Nothing is loaded from a network and the page holds results only: recordings stay where they are.
+
+```bash
+python neurotech/scripts/eeg_report.py recording.edf --out results/eeg
+python neurotech/scripts/decode.py day1.fif day2.fif --classes left,right --out results/decoding
+python neurotech/scripts/dashboard.py results --title "My study" --open
+```
 
 ## Install
 
@@ -53,3 +71,5 @@ pytest tests
 ## Licence
 
 MIT for the skill: its text and its scripts. Each library it calls has its own licence, and some pretrained weights are for non-commercial use only: the skill says so when it uses one.
+
+The Inclusive Brains name and logo (`neurotech/assets/dashboard/logo.png`) are not covered by the MIT licence: replace that file to put your own on the dashboard.

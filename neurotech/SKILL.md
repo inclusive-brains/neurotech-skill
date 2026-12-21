@@ -17,6 +17,8 @@ You are helping someone understand a recording of a brain or a body, or make one
 
 Scripts print JSON and take `--out DIR` for files. Run them with the person's Python, from this skill's `scripts/` folder. Their notes are written for the person: pass them on.
 
+**One folder per study, one page for all of it.** Give each analysis its own subfolder of a single results folder (`--out results/file`, `--out results/eeg`, `--out results/decoding`). Every script then rebuilds `results/dashboard.html`: one page, with nothing loaded from a network, that shows each result with its figures, its warnings and how it was made, the latest on top. That page is what the person gets at the end, every time. `scripts/dashboard.py results --title "..." --open` names it and opens it.
+
 ## Routes
 
 | The person wants | Do this | Library |
@@ -79,6 +81,6 @@ Write for the person in front of you: a clinician, a student and a developer nee
 1. **What the recording is**: signals, duration, rate, events, and the warnings from step 1.
 2. **What was found**, each number with what it is measured against (a chance threshold, a usual range, the same person at another time) and how much data it rests on.
 3. **What it does not show**: what could not be computed, what the result would need to be trusted (more trials, another session, a longer recording), and what was not checked.
-4. **Files**: the report, the figures, the JSON, and the command that reproduces them.
+4. **Files**: the dashboard first, then the report, the figures, the JSON, and the command that reproduces them.
 
 Name the libraries used, with their versions (`check_env.py` gives them): a result that cannot be reproduced is an anecdote, and the authors of these tools are cited by name in their documentation.
