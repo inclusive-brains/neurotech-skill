@@ -21,6 +21,7 @@ An experiment is an argument: if the recording shows X, the person will conclude
 - **How many trials?** `python scripts/plan_trials.py --classes 2 --accuracy 0.7` says how many a decoder needs to be told from guessing; `--trials 80` says what a planned number can show. For averaged responses, a small component needs dozens of clean trials per condition, and a fifth are usually lost to blinks and movement.
 - **What will it be compared with?** A condition against another in the same session, or the same person on another day. One recording with nothing to compare it to answers no question.
 - **What will be thrown away?** Decide the rejection rule (movement, blinks, a noisy channel) before looking at the results, and write it down. Decide the analysis too: `new_experiment.py` prints the command that goes with each paradigm.
+- **Try the analysis on someone else's data first.** `scripts/benchmark_moabb.py` runs the same decoders on public recordings of the same paradigm: it shows what a good recording gives, and that the planned analysis works, before a minute is recorded.
 - **Rehearse.** `run_experiment.py DIR --participant test --fast 10` plays it ten times faster. Then run it once for real on yourself.
 
 ## The three commands
