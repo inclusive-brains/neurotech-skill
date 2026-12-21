@@ -123,6 +123,15 @@ class TestPlanTrials:
         assert self.run("--classes", 4, "--accuracy", 0.25)["trials_needed"]["0.25"] is None
 
 
+def lsl():
+    """pylsl, or skip: it raises RuntimeError, not ImportError, when its native library is missing."""
+    try:
+        import pylsl
+        return pylsl
+    except (ImportError, RuntimeError, OSError) as error:
+        pytest.skip(f"no Lab Streaming Layer here: {error}")
+
+
 def free_port():
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -196,7 +205,7 @@ class TestRecording:
     """With a headset on Lab Streaming Layer (here a made-up one), the recording holds each marker where it happened."""
 
     def test_a_marker_sits_on_the_sample_it_was_sent_with(self, tmp_path):
-        pylsl = pytest.importorskip("pylsl")
+        pylsl = lsl()
         mne = pytest.importorskip("mne")
         names = ["C3", "Cz", "C4", "Oz"]
         info = pylsl.StreamInfo("TestHeadset", "EEG", len(names), 250, "float32", "neurotech-test-eeg")
@@ -313,7 +322,7 @@ class TestUnnamedStream:
         return json.loads(output[output.index("{\n"):])
 
     def test_names_given_on_the_command_line(self, tmp_path):
-        pylsl = pytest.importorskip("pylsl")
+        pylsl = lsl()
         mne = pytest.importorskip("mne")
         summary = self.record(tmp_path, pylsl, "--channels", "C3, Cz ,C4")
         raw = mne.io.read_raw(summary["recording"], verbose="error")
@@ -322,7 +331,7 @@ class TestUnnamedStream:
         assert "does not name its channels" not in notes and "does not say its unit" in notes
 
     def test_without_names_the_person_is_told(self, tmp_path):
-        pylsl = pytest.importorskip("pylsl")
+        pylsl = lsl()
         mne = pytest.importorskip("mne")
         summary = self.record(tmp_path, pylsl)
         assert mne.io.read_raw(summary["recording"], verbose="error").ch_names == ["ch1", "ch2", "ch3"]

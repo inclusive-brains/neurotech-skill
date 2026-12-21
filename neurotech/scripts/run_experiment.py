@@ -197,10 +197,10 @@ def main():
 
     try:
         import pylsl
-    except ImportError:
+    except (ImportError, RuntimeError, OSError):    # not installed, or installed without its native library
         pylsl = None
         if args.record:
-            sys.exit("--record needs pylsl: pip install pylsl")
+            sys.exit("--record needs pylsl and its liblsl library: pip install pylsl")
     outlet, clock, recorder = None, time.monotonic, None
     if pylsl is not None:
         clock = pylsl.local_clock

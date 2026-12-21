@@ -44,7 +44,7 @@ The scripts need Python 3.10 or later. The agent installs what a task needs and 
 ## Develop
 
 ```bash
-pip install mne neurokit2 pyriemann scikit-learn matplotlib pandas pylsl pytest
+pip install -r requirements-dev.txt
 pytest tests
 ```
 
