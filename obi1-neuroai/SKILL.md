@@ -17,7 +17,7 @@ You are helping someone understand a recording of a brain or a body, or make one
 
 Scripts print JSON and take `--out DIR` for files. Run them with the person's Python, from this skill's `scripts/` folder. Their notes are written for the person: pass them on.
 
-**One folder per study, one page for all of it.** Give each analysis its own subfolder of a single results folder (`--out results/file`, `--out results/eeg`, `--out results/decoding`). Every script then rebuilds `results/dashboard.html`: one page, with nothing loaded from a network, that shows each result with its figures, its warnings and how it was made, the latest on top. That page is what the person gets at the end, every time. `scripts/dashboard.py results --title "..." --open` names it and opens it.
+**One folder per study, one page for all of it.** Give each analysis its own subfolder of a single results folder (`--out results/file`, `--out results/eeg`, `--out results/decoding`). Every script then rebuilds `results/dashboard.html`: one page, with nothing loaded from a network, that shows each result with its figures, its warnings and how it was made, the latest on top. That page is what the person gets at the end, every time. When the folder holds several recordings of the same person, the page opens with each measure from one recording to the next: keep one folder per person for that to mean something. `scripts/dashboard.py results --title "..." --open` names it and opens it.
 
 ## Routes
 
@@ -25,14 +25,16 @@ Scripts print JSON and take `--out DIR` for files. Run them with the person's Py
 |---|---|---|
 | To know what a file contains | `scripts/inspect_recording.py FILE` | MNE, pyxdf, pandas |
 | A first look at an EEG: quality, mains, spectrum, band power | `scripts/eeg_report.py FILE --out DIR` then read `summary.json`, give them `report.html` | MNE |
-| Cleaner EEG: bad channels, blinks, muscle, bad epochs | `references/eeg.md`, Cleaning | MNE, autoreject, mne-icalabel, pyprep |
-| Evoked responses (ERP), time-frequency, connectivity, statistics | `references/eeg.md` | MNE, mne-connectivity |
+| Cleaner EEG: mains, bad channels, blinks, muscle | `scripts/clean.py FILE --out DIR`, which says what it removed; bad epochs: `references/eeg.md`, Cleaning | MNE, pyprep, mne-icalabel, autoreject |
+| Evoked responses (ERP): the average after each event, and when two differ | `scripts/erp.py FILE --events a,b --picks Pz` | MNE |
+| Time-frequency, connectivity, other statistics | `references/eeg.md` | MNE, mne-connectivity |
 | Peaks apart from the 1/f background, complexity | `references/eeg.md`, Spectra | specparam, antropy |
 | To know whether two conditions can be told apart (a BCI decoder) | `scripts/decode.py FILE... --classes a,b` | pyRiemann, scikit-learn |
 | To design, run and record an experiment | `references/experiments.md`, then `scripts/new_experiment.py` and `scripts/run_experiment.py` | jsPsych, Lab Streaming Layer |
 | To know how many trials an experiment needs | `scripts/plan_trials.py --classes 2 --accuracy 0.7` | scipy |
 | To compare decoders on public data | `scripts/benchmark_moabb.py --list`, then `--dataset` | MOABB |
-| A deep network, a pretrained or foundation model | `references/decoding.md`, Deep and pretrained models | braindecode, universal-brain |
+| To know whether a pretrained (foundation) model does better than a classical decoder | `scripts/probe.py FILE... --classes a,b --model cbramod` | braindecode, universal-brain |
+| To train a deep network, or use another pretrained model | `references/decoding.md`, Deep and pretrained models | braindecode |
 | Heart rate, HRV from ECG or PPG | `scripts/heart.py FILE --channel NAME --kind ecg` | NeuroKit2 |
 | Skin conductance, respiration, muscle | `references/physiology.md` | NeuroKit2 |
 | Sleep stages, spindles | `references/other-modalities.md` | YASA |

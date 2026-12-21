@@ -41,7 +41,7 @@ python scripts/decode.py study/mi/data/P01_*/recording_raw.fif --classes left,ri
 | Paradigm | What the person does | Markers | Shows |
 |---|---|---|---|
 | `resting` | Eyes open, then closed, in blocks; a tone ends the closed ones | `eyes_open`, `eyes_closed`, `block_end` | Alpha rising with eyes closed: the first check that a headset records a brain |
-| `oddball` | Watches frequent circles and rare squares, presses or counts the squares | `standard`, `target`, `response` | The P300 |
+| `oddball` | Watches frequent circles and rare squares, presses or counts the squares | `standard`, `target`, `response` | The P300: `erp.py FILE --events target,standard --picks Pz` |
 | `motor-imagery` | Imagines moving the left or right hand after an arrow | `left`, `right`, `rest` | Whether the two can be decoded |
 | `nback` | Presses when a letter repeats the one n back | `block_1back`, `1back_target`, `1back_nontarget`... | Load on working memory: behaviour, and band powers between levels |
 

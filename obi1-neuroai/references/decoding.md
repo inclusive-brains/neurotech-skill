@@ -84,6 +84,8 @@ On one person's session of a hundred trials, a deep network rarely beats the Rie
 
 ## Pretrained and foundation models
 
+`scripts/probe.py FILE... --classes a,b --model cbramod` (or `ubm-tiny`) runs a linear probe on a frozen pretrained model next to the Riemannian decoder, on the same trials and splits, and says which does better. Both of its models were run when this was written. For any other model, by hand:
+
 Two families, both recent, both still being evaluated by the field:
 
 **Through braindecode** (`pip install "braindecode[hub]"`), models with weights on the Hugging Face hub:

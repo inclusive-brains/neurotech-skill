@@ -11,29 +11,14 @@ Filtering is causal, as it would be online. Prints JSON.
 
 import argparse
 
-from _signals import chance_threshold, load_raw, need, save, tidy_eeg
-
-REGIONS = {"central": ("FC", "C", "CP"), "posterior": ("P", "PO", "O"), "frontal": ("FP", "AF", "F")}
-
-
-def pick(raw, picks):
-    import re
-    if picks == "all":
-        return raw
-    if picks in REGIONS:
-        names = [n for n in raw.ch_names if (m := re.match(r"^([A-Za-z]+)", n)) and m.group(1).upper() in REGIONS[picks]]
-    else:
-        wanted = {p.strip().lower() for p in picks.split(",")}
-        names = [n for n in raw.ch_names if n.lower() in wanted]
-    if len(names) < 2:
-        raise SystemExit(f"fewer than two channels for --picks {picks}; channels: {raw.ch_names}")
-    return raw.pick(names)
-
+from _signals import chance_threshold, load_raw, need, pick, recorded, save, tidy_eeg
 
 def epochs_of(path, classes, tmin, tmax, band, picks):
     mne = need("mne")
     raw, _ = tidy_eeg(load_raw(path))
     raw = pick(raw, picks)
+    if len(raw.ch_names) < 2:
+        raise SystemExit(f"decoding needs two channels at least; --picks {picks} leaves {raw.ch_names}")
     raw.filter(band[0], band[1], method="iir", phase="forward", iir_params=dict(order=4, ftype="butter"), verbose="error")
     events, event_id = mne.events_from_annotations(raw, verbose="error")
     wanted = {label: event_id[label] for label in classes if label in event_id}
@@ -41,7 +26,7 @@ def epochs_of(path, classes, tmin, tmax, band, picks):
         raise SystemExit(f"{path}: needs two of the classes {classes}; this file has {sorted(event_id)}")
     epochs = mne.Epochs(raw, events, wanted, tmin, tmax, baseline=None, preload=True, verbose="error")
     names = {code: label for label, code in epochs.event_id.items()}
-    return epochs.get_data(copy=True) * 1e6, [names[code] for code in epochs.events[:, 2]], raw.ch_names
+    return epochs.get_data(copy=True) * 1e6, [names[code] for code in epochs.events[:, 2]], raw.ch_names, recorded(raw)
 
 
 def pipelines(names):
@@ -81,9 +66,10 @@ def main():
 
     classes = args.classes.split(",")
     band = tuple(float(v) for v in args.band.split(","))
-    X, y, groups, channels = [], [], [], None
+    X, y, groups, channels, dates = [], [], [], None, []
     for index, path in enumerate(args.files):
-        Xs, ys, names = epochs_of(path, classes, args.tmin, args.tmax, band, args.picks)
+        Xs, ys, names, when = epochs_of(path, classes, args.tmin, args.tmax, band, args.picks)
+        dates.append(when)
         if channels is not None and names != channels:
             raise SystemExit(f"the files do not have the same channels: {channels} and {names}")
         channels = names
@@ -93,7 +79,7 @@ def main():
     fewest = min(counts.values())
     # Kept exact for the comparisons: a score equal to the threshold is not above it, and rounding must not make it so
     threshold = chance_threshold(len(y), len(counts))
-    out = {"files": args.files, "trials": counts, "channels": channels, "window_s": [args.tmin, args.tmax], "band_hz": list(band),
+    out = {"files": args.files, "recorded": max((d for d in dates if d), default=None), "trials": counts, "channels": channels, "window_s": [args.tmin, args.tmax], "band_hz": list(band),
            "filter": "causal", "chance": round(max(counts.values()) / len(y), 3),
            "chance_threshold_p05": round(threshold, 3), "scores": {}, "notes": []}
     if fewest < 5:

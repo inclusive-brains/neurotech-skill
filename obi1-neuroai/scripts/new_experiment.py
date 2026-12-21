@@ -102,7 +102,7 @@ def oddball(args, rng):
     return steps, {"markers": {"standard": len(kinds) - counted, "target": counted},
                    "can_show": "A larger positive wave around 300 to 500 ms after targets than after standards, at central and parietal sites.",
                    "cannot_show": "Its exact latency without a measured display delay; anything from frontal dry electrodes alone.",
-                   "analysis": "eeg_report.py FILE --events standard,target --tmin -0.2 --tmax 0.8, then decode.py --classes standard,target --band 1,20 --tmin 0 --tmax 0.8",
+                   "analysis": "erp.py FILE --events target,standard --picks Pz (or --picks parietal)",
                    "notes": notes}
 
 

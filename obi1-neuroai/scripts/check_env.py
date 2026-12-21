@@ -16,8 +16,10 @@ import platform
 LIBRARIES = {
     "eeg": [("mne", "reading, filtering, epochs, spectra, reports: the base of everything EEG/MEG"),
             ("matplotlib", "figures"),
+            ("pyprep", "bad channels: flat, noisy, unlike their neighbours (clean.py)"),
+            ("mne-icalabel", "which ICA components are eyes, muscle, heart, line noise (clean.py)"),
+            ("onnxruntime", "what mne-icalabel runs its labelling network on"),
             ("autoreject", "bad epochs and channels, thresholds learnt from the data"),
-            ("mne-icalabel", "which ICA components are eyes, muscle, heart, line noise"),
             ("specparam", "periodic peaks apart from the 1/f background of a spectrum"),
             ("mne-connectivity", "coherence, phase locking between channels"),
             ("pyxdf", "XDF files from LabRecorder"),

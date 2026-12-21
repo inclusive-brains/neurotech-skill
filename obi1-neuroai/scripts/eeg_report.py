@@ -10,7 +10,7 @@ Nothing is cleaned or corrected: the point is to see the recording as it is.
 import argparse
 from pathlib import Path
 
-from _signals import load_raw, need, save, tidy_eeg
+from _signals import load_raw, need, recorded, save, tidy_eeg
 
 BANDS = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 13), "beta": (13, 30), "gamma": (30, 45)}
 
@@ -79,7 +79,7 @@ def main():
     folder = Path(args.out)
     folder.mkdir(parents=True, exist_ok=True)
     out, spectrum = summarise(raw)
-    out = {"file": args.file, "has_positions": positions, **out}
+    out = {"file": args.file, "recorded": recorded(raw), "has_positions": positions, **out}
     events, event_id = mne.events_from_annotations(raw, verbose="error") if len(raw.annotations) else (None, {})
     out["events"] = {label: int((events[:, 2] == code).sum()) for label, code in event_id.items()}
     notes = []

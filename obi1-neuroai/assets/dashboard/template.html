@@ -43,6 +43,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 22px 28px 40px; }
 .tile .value { font-size: 24px; font-weight: 600; line-height: 1.25; }
 .tile .sub { color: var(--ink-2); font-size: 12.5px; }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+.charts.small { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 figure { margin: 0; min-width: 0; max-width: 680px; }
 figcaption { font-weight: 600; font-size: 14px; }
 figure .sub { color: var(--ink-2); font-size: 12.5px; margin-bottom: 6px; }
@@ -53,6 +54,10 @@ svg text.value { fill: var(--ink); font-size: 12.5px; paint-order: stroke; strok
 .status .icon { flex: none; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; margin-top: 2px; }
 .status.good .icon { background: var(--good); } .status.warning .icon { background: var(--warning); color: #0b0b0b; }
 .status.serious .icon { background: var(--serious); color: #0b0b0b; } .status.info .icon { background: var(--axis); color: var(--ink); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); margin: 2px 0 4px; }
+.legend i, #tip i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.legend i.shade { height: 10px; background: var(--ink-2); opacity: 0.25; }
+#tip .row { white-space: nowrap; }
 .notes { margin: 14px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--page); }
 .notes h3 { font-size: 13px; margin: 0 0 4px; color: var(--ink-2); font-weight: 600; }
 details { margin-top: 8px; font-size: 13px; }
@@ -259,7 +264,148 @@ function line(xs, ys, opt) {
   return holder;
 }
 
+// One measure over the recordings of the folder: a point per recording, joined in time order
+function trend(item) {
+  const holder = el("div");
+  const points = item.points, span = points[points.length - 1].t - points[0].t;
+  const clock = (t) => new Date(t * 1000).toLocaleString("en-GB", span < 86400 * 2 ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", year: span > 86400 * 300 ? "2-digit" : undefined });
+  const draw = () => {
+    const width = Math.max(260, holder.clientWidth || 360), height = 170, left = 44, right = 44, top = 18, bottom = 30;
+    const values = points.map((p) => p.value);
+    let y0 = Math.min(...values), y1 = Math.max(...values); const pad = (y1 - y0) * 0.25 || Math.abs(y1) * 0.1 || 1; y0 -= pad; y1 += pad;
+    const px = (t) => left + (width - left - right) * (t - points[0].t) / (span || 1), py = (v) => top + (height - top - bottom) * (1 - (v - y0) / (y1 - y0));
+    const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, height: height, role: "img", "aria-label": item.name + " over time" });
+    for (const v of nice(y0, y1, 3)) {
+      root.append(svg("line", { x1: left, x2: width - right, y1: py(v), y2: py(v), stroke: "var(--grid)", "stroke-width": 1 }));
+      root.append(svg("text", { x: left - 8, y: py(v) + 4, "text-anchor": "end" }, fmt(v, 1)));
+    }
+    root.append(svg("path", { d: points.map((p, i) => `${i ? "L" : "M"}${px(p.t).toFixed(1)},${py(p.value).toFixed(1)}`).join(""), fill: "none", stroke: "var(--series-1)", "stroke-width": 2, "stroke-linejoin": "round" }));
+    root.append(svg("text", { x: left, y: height - 8, "text-anchor": "start" }, clock(points[0].t)), svg("text", { x: width - right, y: height - 8, "text-anchor": "end" }, clock(points[points.length - 1].t)));
+    points.forEach((p, i) => {
+      const dot = svg("circle", { class: "mark", cx: px(p.t), cy: py(p.value), r: 5, fill: "var(--series-1)", stroke: "var(--surface)", "stroke-width": 2 });
+      const hit = svg("circle", { cx: px(p.t), cy: py(p.value), r: 14, fill: "transparent", tabindex: 0 });
+      const show = (event) => { dot.classList.add("lift"); const box = holder.getBoundingClientRect(); showTip(event.clientX ? event : { clientX: box.left + px(p.t), clientY: box.top + py(p.value) }, `${fmt(p.value, 1)} ${item.unit}`, `${clock(p.t)} \u00b7 ${p.what}`); };
+      hit.addEventListener("pointermove", show); hit.addEventListener("focus", show);
+      for (const off of ["pointerleave", "blur"]) hit.addEventListener(off, () => { dot.classList.remove("lift"); hideTip(); });
+      root.append(dot);
+      if (i === 0 || i === points.length - 1) root.append(svg("text", { class: "value", x: px(p.t) + (i ? 9 : -9), y: py(p.value) - 9, "text-anchor": i ? "start" : "end" }, fmt(p.value, 1)));
+      root.append(hit);
+    });
+    holder.replaceChildren(root);
+  };
+  draw();
+  new ResizeObserver(draw).observe(holder);
+  return figure(item.name, `${item.unit === "uV" ? "\u00b5V" : item.unit}, ${points.length} recordings`, holder,
+    tableView(["When", "Recording", item.unit === "uV" ? "\u00b5V" : item.unit], points.map((p) => [new Date(p.t * 1000).toLocaleString("en-GB"), p.what, fmt(p.value, 2)])));
+}
+
+// Several series on one axis: a legend, a crosshair that reads them all, optional shaded stretches of the x axis
+function lines(xs, series, opt) {
+  const holder = el("div");
+  const legend = el("div", { class: "legend" });
+  for (const s of series) { const item = el("span"); item.append(el("i", { style: `background:${s.color}` }), document.createTextNode(s.name)); legend.append(item); }
+  if (opt.shadeLabel && (opt.shade || []).length) { const item = el("span"); item.append(el("i", { class: "shade" }), document.createTextNode(opt.shadeLabel)); legend.append(item); }
+  const plot = el("div");
+  holder.append(legend, plot);
+  const draw = () => {
+    const width = Math.max(300, plot.clientWidth || 520), height = 240, left = 46, right = 14, top = 10, bottom = 34;
+    const x0 = xs[0], x1 = xs[xs.length - 1], all = series.flatMap((s) => s.values);
+    let y0 = Math.min(...all, 0), y1 = Math.max(...all, 0);
+    const pad = (y1 - y0) * 0.08 || 1; y0 -= pad; y1 += pad;
+    const px = (v) => left + (width - left - right) * (v - x0) / ((x1 - x0) || 1);
+    const py = (v) => top + (height - top - bottom) * (1 - (v - y0) / (y1 - y0));
+    const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, height: height, role: "img", "aria-label": opt.label, tabindex: 0 });
+    for (const [from, to] of opt.shade || []) root.append(svg("rect", { x: px(Math.max(from, x0)), width: Math.max(1, px(Math.min(to, x1)) - px(Math.max(from, x0))), y: top, height: height - top - bottom, fill: "var(--ink-2)", opacity: 0.13 }));
+    for (const v of nice(y0, y1, 4)) {
+      root.append(svg("line", { x1: left, x2: width - right, y1: py(v), y2: py(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
+      root.append(svg("text", { x: left - 8, y: py(v) + 4, "text-anchor": "end" }, fmt(v, 1)));
+    }
+    for (const v of nice(x0, x1, 6)) root.append(svg("text", { x: px(v), y: height - 16, "text-anchor": "middle" }, fmt(v, 0)));
+    if (x0 < 0 && x1 > 0) root.append(svg("line", { x1: px(0), x2: px(0), y1: top, y2: height - bottom, stroke: "var(--axis)", "stroke-width": 1 }));
+    root.append(svg("text", { x: width - right, y: height - 2, "text-anchor": "end" }, opt.xlabel));
+    for (const s of series) root.append(svg("path", { d: xs.map((v, i) => `${i ? "L" : "M"}${px(v).toFixed(1)},${py(s.values[i]).toFixed(1)}`).join(""),
+      fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    const cross = svg("line", { y1: top, y2: height - bottom, stroke: "var(--ink-2)", "stroke-width": 1, visibility: "hidden" });
+    root.append(cross);
+    const at = (i, event) => {
+      cross.setAttribute("x1", px(xs[i])); cross.setAttribute("x2", px(xs[i])); cross.setAttribute("visibility", "visible");
+      tip.replaceChildren(el("b", {}, `${fmt(xs[i], 0)} ${opt.xunit}`));
+      for (const s of series) { const row = el("div", { class: "row" }); row.append(el("i", { style: `background:${s.color}` }), document.createTextNode(`${fmt(s.values[i], 2)} ${opt.unit}  ${s.name}`)); tip.append(row); }
+      tip.style.opacity = 1; tip.style.left = Math.min(event.clientX + 14, window.innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (event.clientY + 14) + "px";
+    };
+    let focus = Math.floor(xs.length / 2);
+    root.addEventListener("pointermove", (event) => {
+      const box = root.getBoundingClientRect(), target = x0 + (x1 - x0) * ((event.clientX - box.left) / box.width * width - left) / (width - left - right);
+      let best = 0; for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i] - target) < Math.abs(xs[best] - target)) best = i;
+      focus = best; at(best, event);
+    });
+    root.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      focus = Math.max(0, Math.min(xs.length - 1, focus + (event.key === "ArrowRight" ? 1 : -1)));
+      const box = root.getBoundingClientRect(); at(focus, { clientX: box.left + px(xs[focus]) / width * box.width, clientY: box.top + 30 });
+      event.preventDefault();
+    });
+    for (const off of ["pointerleave", "blur"]) root.addEventListener(off, () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+    plot.replaceChildren(root);
+  };
+  draw();
+  new ResizeObserver(draw).observe(plot);
+  return holder;
+}
+
 const KIND = {
+  clean(d, card) {
+    const ica = d.ica, removed = ica ? ica.removed : [], bads = d.bad_channels || { found: [] }, front = d.frontal_range_uv;
+    card.append(tiles([
+      ["Mains", d.mains_hz ? d.mains_hz + " Hz removed" : "none found"],
+      ["Bad channels", String(bads.found.length), bads.found.length ? bads.found.slice(0, 5).join(", ") + (bads.rebuilt ? " (rebuilt)" : " (not rebuilt)") : "none"],
+      ["Components removed", ica ? `${removed.length} of ${ica.components}` : "not searched", removed.map((r) => r.label).join(", ")],
+      ["Power removed", pct(d.power_removed_share), "of the whole recording"],
+      ["At the front of the head", front ? fmt(front.before, 0) + " \u2192 " + fmt(front.after, 0) + " \u00b5V" : "no frontal site", front ? "range of the signal, where blinks show" : ""],
+    ]));
+    for (const step of d.steps || []) card.append(status("info", step));
+    const charts = el("div", { class: "charts" });
+    if (d.before && d.after) charts.append(figure("Spectrum before and after", "Median over channels", lines(d.before.spectrum.freqs_hz, [
+      { name: "before", values: d.before.spectrum.db, color: "var(--axis)" }, { name: "after", values: d.after.spectrum.db, color: "var(--series-1)" }],
+      { label: "Spectrum before and after cleaning", xlabel: "Hz", xunit: "Hz", unit: "dB" }),
+      tableView(["Band", "Before", "After"], Object.keys(d.before.relative_band_power).map((b) => [b, pct(d.before.relative_band_power[b]), pct(d.after.relative_band_power[b])]))));
+    card.append(charts, notes("To keep in mind", d.notes));
+    if (d.cleaned) { const p = el("p"); p.append("Cleaned recording: ", el("code", {}, d.cleaned)); card.append(p); }
+  },
+  probe(d, card) {
+    const model = d.model || {}, scores = Object.entries(d.scores || {}), trials = Object.entries(d.trials || {});
+    card.append(tiles([
+      ["Model", model.name || d.model_key, model.weights],
+      ["Weights licence", model.licence || "n/a", model.commercial_use ? "commercial use allowed" : "non-commercial use only"],
+      ["Trials", String(trials.reduce((sum, t) => sum + t[1], 0)), trials.map(([k, v]) => `${k} \u00d7${v}`).join(", ")],
+      ["Chance threshold", pct(d.chance_threshold_p05), "what guessing stays under 95 times in 100"],
+    ]));
+    if (model.commercial_use === false) card.append(status("warning", `The weights of ${model.name} are for non-commercial use only (${model.licence}).`));
+    card.append(status("info", "Side by side on the same trials and the same splits: " + d.verdict + "."));
+    const names = { pretrained: model.name || "pretrained", riemann: "classical (Riemannian)" };
+    const charts = el("div", { class: "charts" });
+    charts.append(figure("Pretrained model and classical decoder", "Cross-validated accuracy", bars(scores.map(([n, s]) => ({ name: names[n] || n, value: s.accuracy, detail: s.pipeline })), {
+      label: "Accuracy of the pretrained model and of the classical decoder", format: pct, max: 1, ticks: [0, 0.5, 1], left: 160, ref: { value: d.chance_threshold_p05, label: "chance threshold" } }),
+      tableView(["Decoder", "Accuracy", "Spread", "Above threshold"], scores.map(([n, s]) => [names[n] || n, pct(s.accuracy), pct(s.sd_over_repeats), s.above_chance_threshold ? "yes" : "no"]))));
+    card.append(charts, notes("What this does not show", d.notes));
+  },
+  erp(d, card) {
+    const conditions = Object.entries(d.conditions || {}), diff = d.difference, clusters = (diff && diff.clusters_p05) || [];
+    const items = conditions.map(([name, c]) => ["Trials: " + name, String(c.trials), c.dropped ? c.dropped + " dropped" : "none dropped"]);
+    if (diff) items.push(["Largest difference", fmt(diff.largest.uv, 1) + " \u00b5V", "at " + diff.largest.ms + " ms, " + diff.of]);
+    items.push(["Sites", (d.channels || []).slice(0, 4).join(", ") + ((d.channels || []).length > 4 ? "\u2026" : ""), (d.band_hz || []).join("-") + " Hz, " + (d.filter || "")]);
+    card.append(tiles(items));
+    if (diff && diff.clusters_p05) card.append(clusters.length
+      ? status("good", "The two differ " + clusters.map((c) => `from ${c.from_ms} to ${c.to_ms} ms (p = ${c.p}, ${fmt(c.mean_difference_uv, 1)} \u00b5V on average)`).join("; ") + ".")
+      : status("warning", "No stretch of time where the two differ beyond chance."));
+    const colors = ["var(--series-1)", "var(--series-2)"];
+    const charts = el("div", { class: "charts" });
+    charts.append(figure("Average after each event", "Microvolts at the chosen sites; time 0 is the event", lines(d.times_ms,
+      conditions.slice(0, 2).map(([name, c], i) => ({ name: `${name} (${c.trials})`, values: c.mean_uv, color: colors[i] })),
+      { label: "Evoked responses", xlabel: "ms", xunit: "ms", unit: "\u00b5V", shade: clusters.map((c) => [c.from_ms, c.to_ms]), shadeLabel: "they differ (p < 0.05)" }),
+      tableView(["ms", ...conditions.slice(0, 2).map(([n]) => n + ", \u00b5V")], d.times_ms.filter((_, i) => i % 10 === 0).map((t, i) => [fmt(t, 0), ...conditions.slice(0, 2).map(([, c]) => fmt(c.mean_uv[i * 10], 2))]))));
+    card.append(charts, notes("What this does not show", d.notes));
+  },
   inspect(d, card) {
     const kinds = Object.entries(d.channels_by_kind || {}).map(([k, v]) => `${v.count} ${k}`).join(", ");
     const events = Object.entries(d.events || {});
@@ -372,12 +518,23 @@ const KIND = {
     card.append(notes("To keep in mind", d.notes));
   },
 };
-const TITLES = { inspect: "What the file contains", eeg: "EEG: a first look", decoding: "Decoding", heart: "Heart", benchmark: "Benchmark on public data", session: "Experiment session" };
+const TITLES = { erp: "Evoked responses", clean: "Cleaning", probe: "Pretrained model", inspect: "What the file contains", eeg: "EEG: a first look", decoding: "Decoding", heart: "Heart", benchmark: "Benchmark on public data", session: "Experiment session" };
 
 const main = document.getElementById("main");
 document.getElementById("subtitle").textContent = DATA.title;
 if (!DATA.cards.length) main.append(el("p", { class: "lead" }, "No analysis yet in this folder. Each script run with --out adds its result here."));
 else main.append(el("p", { class: "lead" }, `${DATA.cards.length} ${DATA.cards.length === 1 ? "analysis" : "analyses"}, the most recent first. Updated ${DATA.updated}.`));
+if ((DATA.trends || []).length) {
+  const card = el("section", { class: "card" });
+  card.append(el("h2", {}, "Over time"), el("div", { class: "meta" }, "One point per recording in this folder, in the order they were made"));
+  const grid = el("div", { class: "charts small" });
+  for (const item of DATA.trends) grid.append(trend(item));
+  card.append(grid);
+  const caveats = ["Compare within one person: between two days, how the headset sat and how the person felt change these numbers as much as anything else."];
+  if (DATA.trends.some((t) => !t.dated_by_file)) caveats.push("Where the files give no usable date (none, or the same one for several), recordings are placed by when they were analysed.");
+  card.append(notes("Reading a change", caveats));
+  main.append(card);
+}
 for (const item of DATA.cards) {
   const card = el("section", { class: "card" });
   card.append(el("h2", {}, TITLES[item.kind] || item.kind));

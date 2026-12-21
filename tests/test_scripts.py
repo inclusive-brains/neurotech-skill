@@ -222,3 +222,136 @@ class TestDashboard:
         out = run("heart.py", tmp_path / "e.csv", "--channel", "ECG", "--kind", "ecg", "--rate", 250, "--out", tmp_path / "study" / "heart")
         assert out["kind"] == "heart" and out["signal"] == "ecg" and len(out["intervals"]["ms"]) == len(out["intervals"]["t_s"]) > 20
         assert '"kind": "heart"' in (tmp_path / "study" / "dashboard.html").read_text()
+
+
+def oddball(path, effect=9.0, seed=0, n=150):
+    """An oddball recording: every stimulus gives a small early dip, targets also a bump at 380 ms, largest at Pz."""
+    rng = np.random.default_rng(seed)
+    names, rate = ["Fz", "Cz", "Pz", "P3", "P4", "Oz"], 250
+    t = np.arange(int((n * 1.15 + 4) * rate)) / rate
+    data = rng.normal(0, 8, (len(names), len(t)))
+    onsets, labels = [], []
+    for k in range(n):
+        onset, label = 2.0 + k * 1.15, "target" if k % 5 == 4 else "standard"
+        for channel, gain in ((2, 1.0), (3, 0.7), (4, 0.7), (1, 0.5)):
+            data[channel] += -3 * gain * np.exp(-0.5 * ((t - onset - 0.1) / 0.03) ** 2)
+            if label == "target":
+                data[channel] += effect * gain * np.exp(-0.5 * ((t - onset - 0.38) / 0.07) ** 2)
+        onsets.append(onset); labels.append(label)
+    raw = mne.io.RawArray(data * 1e-6, mne.create_info(names, rate, "eeg"), verbose="error")
+    raw.set_annotations(mne.Annotations(onsets, [0] * n, labels))
+    raw.save(path, overwrite=True, verbose="error")
+    return path
+
+
+class TestEvokedResponses:
+
+    def test_a_p300_is_found_where_it_is(self, tmp_path):
+        out = run("erp.py", oddball(tmp_path / "o_raw.fif"), "--events", "target,standard", "--picks", "Pz", "--out", tmp_path / "study" / "erp")
+        assert out["kind"] == "erp" and out["channels"] == ["Pz"] and out["filter"] == "zero-phase"
+        assert out["conditions"]["target"]["trials"] == 30 and out["conditions"]["standard"]["trials"] == 120
+        assert len(out["times_ms"]) == len(out["conditions"]["target"]["mean_uv"]) == len(out["difference"]["uv"])
+        assert 330 <= out["difference"]["largest"]["ms"] <= 430 and out["difference"]["largest"]["uv"] > 5
+        clusters = out["difference"]["clusters_p05"]
+        assert len(clusters) == 1 and clusters[0]["from_ms"] < 380 < clusters[0]["to_ms"] and clusters[0]["p"] < 0.01
+        assert any("chosen before the analysis" in note for note in out["notes"])
+        assert '"kind": "erp"' in (tmp_path / "study" / "dashboard.html").read_text()
+
+    def test_no_difference_is_said_plainly(self, tmp_path):
+        out = run("erp.py", oddball(tmp_path / "o_raw.fif", effect=0.0), "--events", "target,standard", "--picks", "Pz")
+        assert out["difference"]["clusters_p05"] == [] and any("no difference found" in note for note in out["notes"])
+
+    def test_few_trials_are_flagged_and_the_site_must_be_chosen(self, tmp_path):
+        path = oddball(tmp_path / "o_raw.fif", n=60)
+        assert any("12 trials of 'target'" in note for note in run("erp.py", path, "--events", "target,standard", "--picks", "parietal")["notes"])
+        done = subprocess.run([sys.executable, str(SCRIPTS / "erp.py"), str(path), "--events", "target,standard"], capture_output=True, text=True)
+        assert done.returncode != 0 and "--picks" in done.stderr
+
+
+class TestCleaning:
+
+    def dirty(self, path, channels, seconds=64):
+        rng = np.random.default_rng(1)
+        rate = 200
+        t = np.arange(seconds * rate) / rate
+        # Scalp channels see the same sources: neighbours resemble one another, which is what a bad one is judged against
+        sources = rng.normal(0, 8, (4, len(t)))
+        mixing = rng.uniform(0.4, 1.0, (len(channels), 4))
+        data = mixing @ sources + rng.normal(0, 3, (len(channels), len(t))) + 6 * np.sin(2 * np.pi * 50 * t)   # and mains everywhere
+        for k, name in enumerate(channels):
+            if name[0] in "PO":
+                data[k] += 12 * np.sin(2 * np.pi * 10 * t + k)
+            if name.startswith("Fp"):
+                for at in np.arange(2.0, seconds, 3.3):
+                    data[k] += 150 * np.exp(-0.5 * ((t - at) / 0.08) ** 2)                               # blinks
+        data[channels.index("T7")] = rng.normal(0, 90, len(t))                                            # one electrode came loose
+        mne.io.RawArray(data * 1e-6, mne.create_info(channels, rate, "eeg"), verbose="error").save(path, overwrite=True, verbose="error")
+        return path
+
+    def test_mains_and_the_loose_electrode(self, tmp_path):
+        channels = ["Fp1", "Fp2", "F3", "Fz", "F4", "T7", "C3", "Cz", "C4", "T8", "P3", "Pz", "P4", "O1", "O2", "F7", "F8", "P7", "P8", "Oz"]
+        out = run("clean.py", self.dirty(tmp_path / "d_raw.fif", channels), "--out", tmp_path / "study" / "clean", "--no-ica")
+        assert out["kind"] == "clean" and out["mains_hz"] == 50.0 and "T7" in out["bad_channels"]["found"]
+        assert out["bad_channels"]["rebuilt"] and out["ica"] is None
+        freqs, before, after = out["before"]["spectrum"]["freqs_hz"], out["before"]["spectrum"]["db"], out["after"]["spectrum"]["db"]
+        at50 = min(range(len(freqs)), key=lambda i: abs(freqs[i] - 50))
+        assert before[at50] - after[at50] > 10                                       # the mains is gone
+        cleaned = mne.io.read_raw(out["cleaned"], preload=True, verbose="error")
+        assert cleaned.ch_names == channels and cleaned.get_data(picks=["T7"]).std() * 1e6 < 40      # rebuilt from its neighbours
+        assert any("carries no information of its own" in note for note in out["notes"])
+
+    def test_components_are_searched_when_the_recording_allows(self, tmp_path):
+        pytest.importorskip("mne_icalabel")
+        channels = ["Fp1", "Fp2", "F3", "Fz", "F4", "T7", "C3", "Cz", "C4", "T8", "P3", "Pz", "P4", "O1", "O2", "F7", "F8", "P7", "P8", "Oz"]
+        out = run("clean.py", self.dirty(tmp_path / "d_raw.fif", channels), "--out", tmp_path / "c")
+        assert out["ica"]["components"] >= 10 and sum(out["ica"]["labelled"].values()) == out["ica"]["components"]
+        assert all(r["confidence"] > 0.8 for r in out["ica"]["removed"])
+        assert out["frontal_range_uv"]["after"] <= out["frontal_range_uv"]["before"]
+
+    def test_too_few_channels_for_components(self, tmp_path):
+        out = run("clean.py", self.dirty(tmp_path / "d_raw.fif", ["Fp1", "Fp2", "T7", "T8", "Pz"]), "--out", tmp_path / "c")
+        assert out["ica"] is None and any("cannot be separated" in note for note in out["notes"])
+
+
+class TestOverTime:
+
+    def study(self, tmp_path, dates):
+        root = tmp_path / "study"
+        for k, date in enumerate(dates):
+            (root / f"eeg{k}").mkdir(parents=True)
+            (root / f"eeg{k}" / "summary.json").write_text(json.dumps({
+                "kind": "eeg", "file": f"/data/day{k}.edf", "recorded": date, "made": f"2026-01-0{k + 1}T10:00:00",
+                "alpha_peak_hz": 9.5 + k, "alpha_peak_is_a_peak": True, "relative_band_power": {"alpha": 0.2 + 0.05 * k}}))
+        run("dashboard.py", root)
+        text = (root / "dashboard.html").read_text()
+        return json.loads(text.split('<script id="data" type="application/json">')[1].split("</script>")[0].replace("<\\/", "</"))["trends"]
+
+    def test_one_point_per_recording_in_the_order_they_were_made(self, tmp_path):
+        trends = self.study(tmp_path, ["2025-03-01T09:00:00+00:00", "2025-01-01T09:00:00+00:00", "2025-02-01T09:00:00+00:00"])
+        peak = next(t for t in trends if t["name"] == "Alpha peak")
+        assert peak["dated_by_file"] and [p["what"] for p in peak["points"]] == ["day1.edf", "day2.edf", "day0.edf"]
+        assert [p["value"] for p in peak["points"]] == [10.5, 11.5, 9.5] and peak["unit"] == "Hz"
+
+    def test_files_sharing_one_date_are_ordered_by_their_analysis(self, tmp_path):
+        trends = self.study(tmp_path, ["2009-08-12T16:15:00+00:00"] * 3)            # anonymised files often do
+        peak = next(t for t in trends if t["name"] == "Alpha peak")
+        assert not peak["dated_by_file"] and [p["what"] for p in peak["points"]] == ["day0.edf", "day1.edf", "day2.edf"]
+
+    def test_one_recording_makes_no_trend(self, tmp_path):
+        assert self.study(tmp_path, ["2025-01-01T09:00:00+00:00"]) == []
+
+
+class TestProbe:
+
+    def test_classes_are_checked_before_any_model_is_fetched(self, tmp_path):
+        pytest.importorskip("pyriemann")
+        assert "needs two of the classes" in run("probe.py", recording(tmp_path / "s_raw.fif"), "--classes", "up,down", expect=1)
+
+    def test_a_pretrained_model_next_to_the_classical_decoder(self, tmp_path):
+        pytest.importorskip("braindecode")       # and its weights, 20 MB from Hugging Face on first use
+        files = [recording(tmp_path / f"s{k}_raw.fif", seed=k) for k in range(2)]
+        out = run("probe.py", *files, "--classes", "left,right", "--tmin", "0.3", "--tmax", "2.3", "--out", tmp_path / "study" / "probe")
+        assert out["kind"] == "probe" and out["model"]["licence"] == "BSD-3-Clause" and out["model"]["commercial_use"]
+        assert set(out["scores"]) == {"pretrained", "riemann"} and out["scores"]["riemann"]["accuracy"] > 0.75
+        assert out["embedding_size"] == 10 * 200 and out["verdict"] in (
+            "the pretrained model does better", "the classical decoder does better", "no difference between the two beyond what repeating the analysis changes")

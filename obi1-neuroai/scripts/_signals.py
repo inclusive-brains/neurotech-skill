@@ -159,6 +159,30 @@ def tidy_eeg(raw, montage="standard_1020"):
     return raw, positions
 
 
+REGIONS = {"central": ("FC", "C", "CP"), "posterior": ("P", "PO", "O"), "parietal": ("CP", "P", "PO"), "frontal": ("FP", "AF", "F")}
+
+
+def pick(raw, picks):
+    """Keep the channels asked for: all, a region (central, posterior, parietal, frontal), or names separated by commas."""
+    import re
+    if picks == "all":
+        return raw
+    if picks in REGIONS:
+        names = [n for n in raw.ch_names if (m := re.match(r"^([A-Za-z]+)", n)) and m.group(1).upper() in REGIONS[picks]]
+    else:
+        wanted = {p.strip().lower() for p in picks.split(",")}
+        names = [n for n in raw.ch_names if n.lower() in wanted]
+    if len(names) < (1 if picks not in REGIONS else 2):
+        raise SystemExit(f"no channel for --picks {picks}; channels: {raw.ch_names}")
+    return raw.pick(names)
+
+
+def recorded(raw):
+    """When the recording was made, as the file says (ISO text), or None: what a comparison over time is ordered by."""
+    date = raw.info.get("meas_date")
+    return date.isoformat(timespec="seconds") if date is not None else None
+
+
 def chance_threshold(n_trials, n_classes, alpha=0.05):
     """The accuracy a classifier guessing at random stays under (1 - alpha) of the time, for this many trials."""
     from scipy.stats import binom

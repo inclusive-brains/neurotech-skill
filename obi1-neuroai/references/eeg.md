@@ -31,7 +31,7 @@ A table (CSV) becomes a recording once you know its rate and unit: see `formats.
 
 ## Cleaning
 
-Clean as little as the question needs, and say what was done: each step can remove brain signal.
+Clean as little as the question needs, and say what was done: each step can remove brain signal. `scripts/clean.py FILE --out DIR` runs the first three steps below, writes the cleaned recording and reports what it took out; the snippets are for doing one step alone or differently.
 
 **Filter and reference.** For describing a recording:
 ```python
@@ -90,6 +90,8 @@ peaks = model.get_params("peak")                       # rows of centre frequenc
 "More alpha" is only a claim about a rhythm if a peak stands above the background.
 
 ## Evoked responses and time-frequency
+
+`scripts/erp.py FILE --events target,standard --picks Pz` does this with a cluster test over time. By hand:
 
 ```python
 events, event_id = mne.events_from_annotations(raw)

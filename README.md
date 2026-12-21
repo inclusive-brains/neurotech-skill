@@ -14,10 +14,11 @@ The skill contains no analysis of its own. It knows which library answers which 
 
 | You have | The agent can |
 |---|---|
-| An EEG file (EDF, BDF, BrainVision, EEGLAB, FIF, XDF, a CSV from a headband) | Say what is in it and what would make any result wrong; report quality, mains, spectrum and band power; clean it; compute evoked responses, connectivity, statistics |
+| An EEG file (EDF, BDF, BrainVision, EEGLAB, FIF, XDF, a CSV from a headband) | Say what is in it and what would make any result wrong; report quality, mains, spectrum and band power; clean it and say what was removed; average the response to each event and test when two differ |
 | Trials of two or more conditions | Say whether they can be told apart, with the chance threshold for that number of trials, and whether a model carries over to another session |
 | An ECG or a PPG | Find the beats, give heart rate and the HRV measures the duration supports |
-| A question about decoders | Benchmark them on public datasets (MOABB), train a deep network or probe a pretrained model (braindecode, Meta's Universal Brain Model) |
+| A question about decoders | Benchmark them on public datasets (MOABB); probe a pretrained model (CBraMod, Meta's Universal Brain Model) next to the classical decoder, on the same trials |
+| Several recordings of one person | Follow each measure from one recording to the next, on the dashboard |
 | A question to test | Plan the number of trials, build a resting, oddball, motor imagery or n-back experiment, run it in a browser and record the markers with the signal on one clock |
 
 It routes to MNE-Python, NeuroKit2, pyRiemann, scikit-learn, MOABB, braindecode, autoreject, mne-icalabel, pyprep, specparam, mne-connectivity, antropy, YASA, jsPsych, Lab Streaming Layer and others. [`obi1-neuroai/references/libraries.md`](obi1-neuroai/references/libraries.md) lists them with their licences, and marks the ones that are not permissive.
@@ -53,8 +54,8 @@ The scripts need Python 3.10 or later. The agent installs what a task needs and 
 
 ## How far to trust it
 
-- The scripts are tested (`pytest tests`, 35 tests) on recordings made for the tests, on public EEG recordings, and on simulated heart signals.
-- The recipes for EEG cleaning, spectra, connectivity, statistics, deep networks and body signals were each run once against the library versions listed in `references/libraries.md`. Those for sleep, fNIRS, eye tracking, intracranial recordings, fMRI, TRIBE v2 and most pretrained models are taken from each library's documentation and were not run.
+- The scripts are tested (`pytest tests`, 49 tests) on recordings made for the tests. Each was also run on public EEG recordings: cleaning found a blink and a muscle component in a 64-channel recording, and the two pretrained models (CBraMod, Meta's Universal Brain Model, tiny) were probed next to the classical decoder on real motor imagery trials.
+- The recipes for EEG cleaning, spectra, connectivity, statistics, deep networks and body signals were each run once against the library versions listed in `references/libraries.md`. Those for sleep, fNIRS, eye tracking, intracranial recordings, fMRI, TRIBE v2, Meta's NeuroAI suite and the other pretrained models are taken from each library's documentation and were not run.
 - The experiment page was run in Chrome. Its timing is good to a screen frame: enough to see a P300 or decode motor imagery, not to report a latency in milliseconds. Full screen and the tone that ends eyes-closed blocks were not checked under automation.
 - No headset was used: recording was tested against a simulated stream on Lab Streaming Layer.
 - In trials on three analysis tasks, an agent with the skill and one without reached the same scientific conclusions. What the skill changed was the rigour of the report (libraries and versions named, measures the data cannot support left out) and the time taken where a script exists. Asked to build a motor imagery study, the agent with the skill assembled it from these scripts and two small files of its own; the one without wrote a program of some 1,600 lines.
