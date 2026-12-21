@@ -19,7 +19,7 @@ It routes to MNE-Python, NeuroKit2, pyRiemann, scikit-learn, MOABB, braindecode,
 Copy the `neurotech` folder where your agent looks for skills. For Claude Code:
 
 ```bash
-git clone <this repository>
+git clone https://github.com/Paulhb7/neurotech-skill
 cp -r neurotech-skill/neurotech ~/.claude/skills/          # for you, in every project
 # or: cp -r neurotech-skill/neurotech your-project/.claude/skills/
 ```
