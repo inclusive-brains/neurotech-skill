@@ -1,4 +1,4 @@
-# What the scripts' tests need. The skill itself installs only what a task needs (neurotech/scripts/check_env.py).
+# What the scripts' tests need. The skill itself installs only what a task needs (obi1-neuroai/scripts/check_env.py).
 mne
 neurokit2
 pyriemann

@@ -70,7 +70,7 @@ This is good enough to see a P300, to decode motor imagery, to compare blocks. I
 Markers and signal must share a clock. Lab Streaming Layer gives them one.
 
 - **With `--record`**: the script records the first EEG stream on the network with the markers, into one file the other scripts read. Enough for one headset. It reads the channel names and the unit from the stream. Many streams give neither: pass `--channels C3,Cz,C4,...` (the site of each input, in order), or nothing that needs a site will work; without a unit it assumes microvolts and says so. When several streams share a type (the OpenBCI GUI can send three typed EEG), choose with `--stream-name`.
-- **With LabRecorder** (several devices: EEG and a heart strap, two headsets): start it, tick the device's streams and `neurotech-markers`, record. The `.xdf` it writes is read directly by `inspect_recording.py`, `eeg_report.py` and `decode.py`.
+- **With LabRecorder** (several devices: EEG and a heart strap, two headsets): start it, tick the device's streams and `obi1-neuroai-markers`, record. The `.xdf` it writes is read directly by `inspect_recording.py`, `eeg_report.py` and `decode.py`.
 - **How a headset gets onto Lab Streaming Layer** depends on the device: its own software often has an option (the OpenBCI GUI, EmotivPRO), or a few lines of Python read the board with BrainFlow and push its samples with pylsl. Look it up for the device at hand; do not guess.
 - **A headset whose software only saves a file**: the markers in `events.csv` carry this computer's clock, the file carries the device's. They can only be aligned by a shared event (a marker channel, a tap on an electrode at the start), and to no better than the tap. Say so before the person records an hour that way.
 

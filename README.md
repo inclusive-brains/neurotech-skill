@@ -1,4 +1,4 @@
-# neurotech
+# OBI1 NeuroAI
 
 Design an experiment, record it, analyse the result. One skill for AI coding agents (Claude Code and others that read `SKILL.md`), built on the open libraries of the field.
 
@@ -20,29 +20,29 @@ The skill contains no analysis of its own. It knows which library answers which 
 | A question about decoders | Benchmark them on public datasets (MOABB), train a deep network or probe a pretrained model (braindecode, Meta's Universal Brain Model) |
 | A question to test | Plan the number of trials, build a resting, oddball, motor imagery or n-back experiment, run it in a browser and record the markers with the signal on one clock |
 
-It routes to MNE-Python, NeuroKit2, pyRiemann, scikit-learn, MOABB, braindecode, autoreject, mne-icalabel, pyprep, specparam, mne-connectivity, antropy, YASA, jsPsych, Lab Streaming Layer and others. [`neurotech/references/libraries.md`](neurotech/references/libraries.md) lists them with their licences, and marks the ones that are not permissive.
+It routes to MNE-Python, NeuroKit2, pyRiemann, scikit-learn, MOABB, braindecode, autoreject, mne-icalabel, pyprep, specparam, mne-connectivity, antropy, YASA, jsPsych, Lab Streaming Layer and others. [`obi1-neuroai/references/libraries.md`](obi1-neuroai/references/libraries.md) lists them with their licences, and marks the ones that are not permissive.
 
 ## The dashboard
 
 Every script run with `--out results/<name>` rebuilds `results/dashboard.html`: one self-contained page, in light and dark, with a card per analysis (what the file contains, the EEG at a glance, decoding against its chance threshold, heart, benchmarks, experiment sessions), its warnings, a table behind every chart and the command that made it. Nothing is loaded from a network and the page holds results only: recordings stay where they are.
 
 ```bash
-python neurotech/scripts/eeg_report.py recording.edf --out results/eeg
-python neurotech/scripts/decode.py day1.fif day2.fif --classes left,right --out results/decoding
-python neurotech/scripts/dashboard.py results --title "My study" --open
+python obi1-neuroai/scripts/eeg_report.py recording.edf --out results/eeg
+python obi1-neuroai/scripts/decode.py day1.fif day2.fif --classes left,right --out results/decoding
+python obi1-neuroai/scripts/dashboard.py results --title "My study" --open
 ```
 
 ## Install
 
-Copy the `neurotech` folder where your agent looks for skills. For Claude Code:
+Copy the `obi1-neuroai` folder where your agent looks for skills. For Claude Code:
 
 ```bash
-git clone https://github.com/inclusive-brains/neurotech-skill
-cp -r neurotech-skill/neurotech ~/.claude/skills/          # for you, in every project
-# or: cp -r neurotech-skill/neurotech your-project/.claude/skills/
+git clone https://github.com/inclusive-brains/obi1-neuroai
+cp -r obi1-neuroai/obi1-neuroai ~/.claude/skills/         # for you, in every project
+# or: cp -r obi1-neuroai/obi1-neuroai your-project/.claude/skills/
 ```
 
-The scripts need Python 3.10 or later. The agent installs what a task needs and says so first; `python neurotech/scripts/check_env.py` lists what is there and what is missing. To start: `pip install mne neurokit2 pyriemann scikit-learn matplotlib`.
+The scripts need Python 3.10 or later. The agent installs what a task needs and says so first; `python obi1-neuroai/scripts/check_env.py` lists what is there and what is missing. To start: `pip install mne neurokit2 pyriemann scikit-learn matplotlib`.
 
 ## What it will not do
 
@@ -66,10 +66,10 @@ pip install -r requirements-dev.txt
 pytest tests
 ```
 
-`neurotech/evals/` holds the trial cases (a prompt, input files, what a good answer contains).
+`obi1-neuroai/evals/` holds the trial cases (a prompt, input files, what a good answer contains).
 
 ## Licence
 
 MIT for the skill: its text and its scripts. Each library it calls has its own licence, and some pretrained weights are for non-commercial use only: the skill says so when it uses one.
 
-The Inclusive Brains name and logo (`neurotech/assets/dashboard/logo.png`) are not covered by the MIT licence: replace that file to put your own on the dashboard.
+The Inclusive Brains name and logo (`obi1-neuroai/assets/dashboard/logo.png`) are not covered by the MIT licence: replace that file to put your own on the dashboard.

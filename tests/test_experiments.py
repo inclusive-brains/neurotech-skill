@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-SKILL = Path(__file__).parent.parent / "neurotech"
+SKILL = Path(__file__).parent.parent / "obi1-neuroai"
 SCRIPTS = SKILL / "scripts"
 
 
@@ -208,7 +208,7 @@ class TestRecording:
         pylsl = lsl()
         mne = pytest.importorskip("mne")
         names = ["C3", "Cz", "C4", "Oz"]
-        info = pylsl.StreamInfo("TestHeadset", "EEG", len(names), 250, "float32", "neurotech-test-eeg")
+        info = pylsl.StreamInfo("TestHeadset", "EEG", len(names), 250, "float32", "obi1-neuroai-test-eeg")
         channels = info.desc().append_child("channels")
         for name in names:
             channel = channels.append_child("channel")
@@ -293,7 +293,7 @@ class TestUnnamedStream:
     """Many headsets' software sends channels without names (the OpenBCI GUI does): the person gives them."""
 
     def record(self, tmp_path, pylsl, *args):
-        outlet = pylsl.StreamOutlet(pylsl.StreamInfo("Bare", "EEG", 3, 100, "float32", "neurotech-test-bare"), chunk_size=5)
+        outlet = pylsl.StreamOutlet(pylsl.StreamInfo("Bare", "EEG", 3, 100, "float32", "obi1-neuroai-test-bare"), chunk_size=5)
         state = {"run": True}
 
         def headset():

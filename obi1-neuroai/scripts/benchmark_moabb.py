@@ -79,7 +79,7 @@ def main():
     dataset.subject_list = subjects
     paradigm = getattr(moabb.paradigms, PARADIGMS[args.paradigm])()
     evaluation = getattr(moabb.evaluations, EVALUATIONS[args.evaluation])(
-        paradigm=paradigm, datasets=[dataset], overwrite=True, hdf5_path=args.out, suffix="neurotech-skill",
+        paradigm=paradigm, datasets=[dataset], overwrite=True, hdf5_path=args.out, suffix="obi1-neuroai",
         random_state=0)   # the same splits every time: a benchmark that changes when it is run again compares nothing
     import contextlib
     import sys

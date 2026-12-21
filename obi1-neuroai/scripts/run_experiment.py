@@ -4,7 +4,7 @@
     python run_experiment.py DIR --participant P01 [--record] [--stream-type EEG | --stream-name NAME] [--port 8765]
 
 The page opens in the browser. Every marker it sends is written to events.csv and, when
-pylsl is installed, sent on Lab Streaming Layer (stream "neurotech-markers", type Markers),
+pylsl is installed, sent on Lab Streaming Layer (stream "obi1-neuroai-markers", type Markers),
 where LabRecorder or any other recorder picks it up with the signals.
 
 With --record, this script also records one signal stream itself (the first of type EEG on
@@ -204,7 +204,7 @@ def main():
     outlet, clock, recorder = None, time.monotonic, None
     if pylsl is not None:
         clock = pylsl.local_clock
-        outlet = pylsl.StreamOutlet(pylsl.StreamInfo("neurotech-markers", "Markers", 1, 0, "string", f"neurotech-{code}"))
+        outlet = pylsl.StreamOutlet(pylsl.StreamInfo("obi1-neuroai-markers", "Markers", 1, 0, "string", f"obi1-neuroai-{code}"))
     if args.record:
         found = (pylsl.resolve_byprop("name", args.stream_name, timeout=8) if args.stream_name
                  else pylsl.resolve_byprop("type", args.stream_type, timeout=8))

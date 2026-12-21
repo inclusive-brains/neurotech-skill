@@ -1,6 +1,6 @@
 # Sessions recorded with Prometheus BCI
 
-Prometheus BCI is the real-time application this skill ships with. It records sessions as `.hdf5` files (`data/`), and has an offline lab that reads them and builds a report with the same code the application runs online.
+Prometheus BCI is Inclusive Brains' real-time application. It records sessions as `.hdf5` files (`data/`), and has an offline lab that reads them and builds a report with the same code the application runs online.
 
 From the root of the Prometheus BCI repository, with its lab requirements installed (`pip install -r requirements-lab.txt`):
 

@@ -1,9 +1,9 @@
 ---
-name: neurotech
+name: obi1-neuroai
 description: Analyse brain and body recordings (EEG, MEG, ECG, PPG, heart rate variability, EDA/GSR, respiration, EMG, sleep, fNIRS, eye tracking, intracranial) and build the experiments that produce them, by choosing and calling the right open library, among MNE-Python, NeuroKit2, pyRiemann, MOABB, braindecode and its pretrained models, Meta's Universal Brain Model, YASA, jsPsych and Lab Streaming Layer. Use it whenever someone has a recording to look at or a question about one (an .edf, .bdf, .gdf, .fif, .vhdr, .set or .xdf file, a CSV exported from a Muse, an OpenBCI, an Emotiv, a Polar or a smartwatch), wants spectra, band power, artifacts cleaned, ERPs, HRV or stress measures, wants to know whether a BCI decoder works (motor imagery, P300, SSVEP), wants to benchmark or train a model on brain data, wants to design, run or record an EEG or BCI experiment (resting state, oddball, motor imagery, n-back, how many trials), or asks which neurotech library to use, even when they name none of these tools.
 ---
 
-# Neurotech
+# OBI1 NeuroAI
 
 You are helping someone understand a recording of a brain or a body, or make one worth analysing. This skill does not analyse anything itself: it tells you which library answers which question, gives you scripts for the paths people take most, and holds the rules that keep a result honest. The libraries are other people's work, maintained and cited in the field. Call them. Do not rewrite what they do.
 

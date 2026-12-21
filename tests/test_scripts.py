@@ -1,4 +1,4 @@
-"""The neurotech skill: its scripts run on recordings made for the test, and its text points at files that exist."""
+"""The OBI1 NeuroAI skill: its scripts run on recordings made for the test, and its text points at files that exist."""
 
 import json
 import re
@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-SKILL = Path(__file__).parent.parent / "neurotech"
+SKILL = Path(__file__).parent.parent / "obi1-neuroai"
 SCRIPTS = SKILL / "scripts"
 mne = pytest.importorskip("mne")
 
@@ -161,7 +161,7 @@ class TestSkillText:
 
     def test_front_matter(self):
         head = self.text.split("---")[1]
-        assert re.search(r"^name: neurotech$", head, re.M)
+        assert re.search(r"^name: obi1-neuroai$", head, re.M)
         assert 200 < len(re.search(r"^description: (.*)$", head, re.M).group(1)) <= 1024
         assert len(self.text.splitlines()) < 500
 
